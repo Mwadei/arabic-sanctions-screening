@@ -664,6 +664,31 @@ previously had no working default at all. `README.md`'s Quick Start and all
 of its `curl` examples now use these same default values so they can be
 copy-pasted and actually work without edits.
 
+## Phase 7: API container now carries its own migrations folder and synthetic list
+
+**Decision:** `src/SanctionScreen.Api/Dockerfile`'s runtime stage now also
+copies `database/` and `data/sample/` into the image (`/app/database`,
+`/app/data/sample`), and `docker-compose.yml` sets
+`Database__MigrationsDirectory=/app/database/migrations` and
+`ListImport__SyntheticCsvPath=/app/data/sample/synthetic-list.csv` on the
+`api` service explicitly, rather than leaving both unset.
+
+**Reasoning:** found live, running the fresh-clone `docker compose up --build`
+stack this phase built and watching the API container actually come up:
+`RepoPaths.cs` resolves both paths as two directories above the API's content
+root (`environment.ContentRootPath/../..`), which is correct for `dotnet run`
+from `src/SanctionScreen.Api` locally but resolves to the container's
+filesystem root when running as `dotnet SanctionScreen.Api.dll` from `/app` —
+and neither `database/` nor `data/` was ever copied into the image at all, so
+migrations would have failed (or the synthetic-list refresh endpoint would
+have failed) the first time either ran inside a container, every time,
+reliably. `RepoPaths.cs`'s own doc comment already named this exact
+assumption as something "fully overridable via configuration... for any
+deployment shape where that assumption doesn't hold (e.g. the Docker image,
+which copies the repo into its own layout)" — that override was simply never
+wired up in `docker-compose.yml`, which this phase now does. No C# code
+changed; this is entirely a Docker/Compose-layer fix.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

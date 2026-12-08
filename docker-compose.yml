@@ -42,6 +42,8 @@ services:
       ConnectionStrings__SanctionScreen: "Server=sql-server;Database=SanctionScreen;User Id=sa;Password=DevOnly_Pa55word!;TrustServerCertificate=True;"
       ApiKeys__ApiKey: "demo-api-key-synthetic-data-only"
       ApiKeys__AdminApiKey: "demo-admin-key-synthetic-data-only"
+      Database__MigrationsDirectory: "/app/database/migrations"
+      ListImport__SyntheticCsvPath: "/app/data/sample/synthetic-list.csv"
     ports:
       - "8080:8080"
 

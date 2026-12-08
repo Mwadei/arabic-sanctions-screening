@@ -19,5 +19,15 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 
+# RepoPaths.cs resolves the migrations folder and the synthetic sample CSV
+# two directories above the API's content root when neither is overridden by
+# configuration — an assumption that holds for `dotnet run` from
+# src/SanctionScreen.Api locally, but not for this image's own layout. So
+# both are copied in here too, and docker-compose.yml points
+# Database__MigrationsDirectory/ListImport__SyntheticCsvPath at them
+# explicitly instead of relying on that same-layout assumption.
+COPY database/ ./database/
+COPY data/sample/ ./data/sample/
+
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "SanctionScreen.Api.dll"]
