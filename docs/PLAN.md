@@ -17,31 +17,57 @@ purpose-built for Arabic names.
   explanation are implemented in `SanctionScreen.Matching`, with every
   mandatory Arabic test case passing in `SanctionScreen.Matching.Tests`
   (122 tests, all green).
-- **Phases 3–5 — Database/import, Application+API, Demo/integration/perf:
-  paused, pending a decision about installing Docker (see below).**
+- **Phase 3 — Database + import: done.** Schema, migrations, stored
+  procedures, and both list importers are implemented in
+  `SanctionScreen.Infrastructure`. Verified against a real, running SQL
+  Server 2022 container (via `docker compose up -d sql-server`): migrations
+  applied cleanly, the 50-entity synthetic list imported atomically with
+  Arabic-script primary names round-tripping exactly, and
+  `usp_GetCandidatesByPhoneticKeys` returned sensible candidates — plus the
+  real `OfacSdnListSource`/`ListImporter` code was run by hand against the
+  live OFAC SDN feed (not just inspected), importing all 19,568 real
+  entities/20,216 aliases alongside the synthetic list without disturbing
+  it. The automated suite (`SanctionScreen.Infrastructure.Tests`, 19 tests)
+  spins up its own disposable SQL Server via Testcontainers and proves the
+  synthetic-list path; see `docs/DECISIONS.md` for the OFAC live-feed
+  numbers and why that part of the proof is manual rather than in CI.
+- **Phases 4–5 — Application+API, Demo/integration/perf: not started.**
 
-### Why phases 3–5 are paused
+### Why phases 3–5 were paused, and why that's now resolved
 
-This development machine currently has no Docker, no WSL, and no running SQL
-Server engine (only the unrelated `SQLWriter` Windows service, which is not a
-database server). Phase 3 needs a real SQL Server instance to run migrations
-and stored procedures against, and phases 4–5 build on top of that database
-layer. Rather than writing untested database code against an engine that
-cannot be reached, the plan is to:
+This development machine originally had no Docker, no WSL, and no running
+SQL Server engine (only the unrelated `SQLWriter` Windows service, which is
+not a database server), so Phases 3–5 were paused after Phase 2 pending a
+decision about how to get a real SQL Server instance running — see
+`docs/DECISIONS.md`'s "Phases 3–5 paused" entry for the reasoning at the
+time. Docker Desktop was later installed and confirmed working, which
+resolved the blocker; Phase 3 (this phase) resumed and is now complete.
+Phases 4–5 remain not started, by design — each phase in this project stops
+at a real, fully-tested milestone rather than reaching ahead into the next
+one.
 
-1. Finish Phase 1 (full solution skeleton, all projects building) and Phase 2
-   (the matching engine, which needs no database at all) completely and
-   solidly in this run.
-2. Leave `SanctionScreen.Infrastructure`, `SanctionScreen.Api`, and all test/
-   benchmark stub projects in place as clean, empty, building stubs so the
-   full shape of the solution is visible and ready to receive real code.
-3. Stop and hand the project back to the developer to decide whether to
-   install Docker Desktop (or WSL2 + SQL Server, or point at a remote SQL
-   Server instance) before continuing into Phase 3.
+### Running a real OFAC SDN import by hand (Phase 4 will add a proper trigger for this)
 
-This keeps every phase independently honest: nothing is faked or stubbed out
-with fake success, and the parts that do exist (Phases 1–2) are fully real,
-tested, and complete.
+There is deliberately no CLI/admin endpoint for this yet — that belongs with
+Phase 4's API work. To run one now: start the SQL Server container
+(`docker compose up -d sql-server`), create the `SanctionScreen` database if
+it doesn't exist yet, then run code equivalent to:
+
+```csharp
+var connectionString = "Server=localhost,1433;Database=SanctionScreen;User Id=sa;Password=<see docker-compose.yml>;TrustServerCertificate=True;";
+await new MigrationRunner(connectionString, "database/migrations").ApplyAsync();
+
+// Synthetic list (no internet required):
+await new ListImporter(connectionString).ImportAsync(new SyntheticCsvListSource("data/sample/synthetic-list.csv"));
+
+// Real OFAC SDN list (internet required; see docs/DECISIONS.md for the URLs/format):
+using var httpClient = new HttpClient();
+await new ListImporter(connectionString).ImportAsync(new OfacSdnListSource(httpClient, new OfacImportOptions()));
+```
+
+This exact sequence (synthetic import, then OFAC import, into the same
+database) is what was actually run during Phase 3 development to produce
+the verification numbers above.
 
 ## Phase roadmap
 
@@ -110,19 +136,20 @@ SanctionScreen/
 ├── src/
 │   ├── SanctionScreen.Domain/          # Entities, value objects, zero dependencies
 │   ├── SanctionScreen.Matching/        # Pure matching engine — no I/O, no DB, no web
-│   ├── SanctionScreen.Application/     # Commands, queries, handlers, interfaces, DTOs
-│   ├── SanctionScreen.Infrastructure/  # Dapper repositories, OFAC importer, migration runner (stub this run)
-│   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger (stub this run)
+│   ├── SanctionScreen.Application/     # Commands, queries, handlers, interfaces, DTOs (stub — Phase 4)
+│   ├── SanctionScreen.Infrastructure/  # Dapper repositories, migration runner, synthetic + OFAC importers
+│   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger (stub — Phase 4)
 ├── tests/
-│   ├── SanctionScreen.Matching.Tests/      # xUnit — the important one this run
-│   ├── SanctionScreen.Application.Tests/   # stub this run
-│   └── SanctionScreen.Api.IntegrationTests/# stub this run
+│   ├── SanctionScreen.Matching.Tests/          # xUnit — Phase 2, 122 tests
+│   ├── SanctionScreen.Infrastructure.Tests/    # xUnit — Phase 3: Testcontainers import/schema tests + OFAC CSV parsing tests
+│   ├── SanctionScreen.Application.Tests/       # stub — Phase 4
+│   └── SanctionScreen.Api.IntegrationTests/    # stub — Phase 4/5
 ├── benchmarks/SanctionScreen.Benchmarks/   # stub this run (BenchmarkDotNet, wired up later)
-├── database/migrations/                # empty this run, numbered .sql files land here later
-├── data/sample/                        # synthetic-list.csv lands here later
+├── database/migrations/                # 001_create_schema.sql, 002_create_staging_tables.sql, 003_create_types_and_procedures.sql
+├── data/sample/synthetic-list.csv      # 50 fictional entities, applied by SyntheticCsvListSource
 ├── docs/                                # this plan, decisions log, package log
 ├── .github/workflows/ci.yml            # restore, build, test on push/PR
-├── docker-compose.yml                  # API + SQL Server 2022 container (not run this machine)
+├── docker-compose.yml                  # API + SQL Server 2022 container — tested against this phase
 ├── .gitignore / .editorconfig / LICENSE (MIT)
 └── README.md                           # placeholder this run
 ```

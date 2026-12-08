@@ -12,6 +12,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/SanctionScreen.Api.IntegrationTests/SanctionScreen.Api.IntegrationTests.csproj" />
     <Project Path="tests/SanctionScreen.Application.Tests/SanctionScreen.Application.Tests.csproj" />
+    <Project Path="tests/SanctionScreen.Infrastructure.Tests/SanctionScreen.Infrastructure.Tests.csproj" />
     <Project Path="tests/SanctionScreen.Matching.Tests/SanctionScreen.Matching.Tests.csproj" />
   </Folder>
 </Solution>

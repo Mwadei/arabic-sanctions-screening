@@ -201,6 +201,245 @@ plays here (see `Scorer`, which never reads it). Documented and covered by
 `PhoneticKeyGeneratorTests.FirstLetterIsKeptLiterally_ClassicSoundexLimitation`
 rather than silently accepted.
 
+## Phase 3: Docker/SQL Server became available — resuming from the pause
+
+**Decision:** Docker Desktop is now installed and working on this machine
+(`docker ps` succeeds), so Phase 3 resumes exactly where the Phase 2 pause
+left off, using the `docker-compose.yml` SQL Server 2022 service already
+committed in Phase 1.
+
+**Reasoning:** this removes the blocker recorded in the "Phases 3–5 paused"
+decision above; no architectural choice changes, this entry just closes that
+open question.
+
+## Phase 3: migration runner — hand-rolled, not DbUp
+
+**Decision:** migrations are applied by a small hand-rolled
+`SanctionScreen.Infrastructure.Migrations.MigrationRunner` rather than the
+DbUp package the Phase 1 plan flagged as the leading candidate.
+
+**Reasoning:** once an actual migration file existed
+(`003_create_types_and_procedures.sql`, which needs `CREATE TYPE` and
+`CREATE PROCEDURE` in separate batches), the one genuinely hard part of
+"just run my .sql files in order" turned out to be splitting a file on
+`GO` separators — `GO` is a `sqlcmd`/SSMS client convention, not real T-SQL,
+so a single `SqlCommand.ExecuteNonQuery()` call can't run a multi-batch file
+as-is. That splitter is about 15 lines (a regex on `^\s*GO\s*$` lines). Once
+that's written, the rest of "DbUp" is: a tracking table
+(`dbo.SchemaMigrations`), reading `*.sql` files in filename order, and
+wrapping each file in a transaction — all of which is simpler to hand-write
+and fully own than to learn and configure a third-party package for. This
+keeps the dependency count down (the stated package policy) without giving
+up anything DbUp would have provided for this project's needs.
+
+**Scope note:** the runner lives in and is wired into
+`SanctionScreen.Infrastructure` now, and is exercised by the integration test
+and manual verification in this phase. Having `SanctionScreen.Api`'s
+`Program.cs` call it automatically at API startup is deferred to Phase 4 —
+Phase 3's brief explicitly excludes touching the API project beyond what's
+listed, and "wire this into `SanctionScreen.Infrastructure`" is satisfied by
+the runner existing and working inside that project.
+
+## Phase 3: atomic import — staging tables plus one transaction that spans a stored procedure and a C# bulk copy
+
+**Decision:** `ListImporter.ImportAsync` (1) bulk-loads a parsed list into
+`StagingSanctionedEntity`/`StagingEntityAlias`/`StagingEntityAttribute`
+(truncated and reloaded on every run, not scoped for concurrent imports —
+a single-writer assumption accepted for a portfolio project), then (2) opens
+one `SqlTransaction` under which it calls `usp_MergeStagedImport` (a
+full delete-and-reinsert of that source list's rows in
+`SanctionedEntity`/`EntityAlias`/`EntityAttribute`, using OFAC's own
+"publish a complete snapshot every time" model rather than a row-level
+upsert), reads back the proc's result set of every `(EntityId, NameText)`
+pair that needs tokenizing, builds `NameToken` rows in C# using
+`SanctionScreen.Matching`'s `NormalizedNameBuilder`/`PhoneticKeyGenerator`,
+bulk-inserts those into the same transaction, finalizes the
+`ListImportRun` row, and commits.
+
+**Reasoning:** tokenizing a name needs the matching engine, which is .NET
+code, not T-SQL — so the merge genuinely cannot be one single stored
+procedure call. Spanning the transaction across a stored procedure call and
+a subsequent `SqlBulkCopy`, both against the same `SqlTransaction` object, is
+ordinary ADO.NET and keeps the "API never sees a half-imported list"
+guarantee: entities, aliases, attributes, and their name tokens all commit
+or roll back together. Staging itself is deliberately *not* part of that
+transaction — it's a working area the API never reads, so there's nothing to
+protect there; only the final move into the live tables needs atomicity, and
+that's exactly the boundary the brief described.
+
+## Phase 3: NameToken's domain class is named NameTokenRecord, not NameToken
+
+**Decision:** the table is `NameToken` (per the brief), but its Domain POCO
+is `SanctionScreen.Domain.Entities.NameTokenRecord`.
+
+**Reasoning:** `SanctionScreen.Matching` already defines a type called
+`NameToken` (one position in a normalized name, with its candidate
+spellings). `SanctionScreen.Infrastructure` uses both types in the same
+methods when building rows for the database table (a `Matching.NameToken`
+in, a `Domain.NameTokenRecord` row out), and the two namespaces being
+otherwise unrelated made constant qualification (`Matching.NameToken` vs
+`Entities.NameToken`) more confusing than just giving the Domain type its
+own distinct name. The SQL table name is unaffected.
+
+## Phase 3: NameToken→EntityAlias foreign key does not cascade
+
+**Decision:** `NameToken.EntityId` cascades on delete (deleting a
+`SanctionedEntity` deletes its tokens); `NameToken.SourceAliasId` does not
+(`ON DELETE NO ACTION`).
+
+**Reasoning:** SQL Server rejects a schema where a table has two cascading
+paths back to the same ancestor ("may cause cycles or multiple cascade
+paths") — `NameToken` already reaches `SanctionedEntity` directly via
+`EntityId`, and also indirectly via `EntityAlias.EntityId`, so a cascading
+`SourceAliasId` FK is simply not legal here. This project's own import path
+never deletes an individual alias without deleting its whole parent entity
+(the merge procedure replaces a source list's entities wholesale), so the
+theoretical dangling-`SourceAliasId` case this could otherwise cause never
+actually arises in practice.
+
+## Phase 3: candidate lookup returns one row per entity, not per matching token
+
+**Decision:** `usp_GetCandidatesByPhoneticKeys` returns one row per distinct
+`SanctionedEntity` that has at least one `NameToken` matching any of the
+supplied phonetic keys (core entity fields only), rather than one row per
+matching token or a row that also embeds every alias spelling.
+
+**Reasoning:** the phonetic key's documented role (see the Phase 2 decision
+on it) is only ever to shrink the candidate pool before the expensive
+Jaro-Winkler scoring runs — so the proc's job is "which entities are worth
+scoring," not "here is everything you'd need to score them." A caller that
+also wants the full alias list for a candidate (which the Phase 4
+application layer scoring pipeline will) can query `EntityAlias` by
+`EntityId` directly; keeping this proc narrow keeps it fast and keeps the
+database layer from needing to know anything about how scoring consumes its
+output.
+
+## Phase 3: OFAC SDN list — format, URL, and what was actually verified
+
+**Decision:** `OfacSdnListSource` downloads and parses OFAC's flat,
+header-less CSV export:
+`https://sanctionslistservice.ofac.treas.gov/api/download/sdn.csv` (primary
+records) and the matching `alt.csv` (aliases, joined back by `ent_num`),
+both configurable via `OfacImportOptions` (never hardcoded as a connection
+string or used without going through configuration). A `User-Agent` header
+is required by the Sanctions List Service — the default
+`HttpClient`/no-header request is refused.
+
+**Column layout actually observed from a live download during this phase**
+(no public schema doc was found for this exact flat-CSV flavor, so this was
+verified by downloading and inspecting the real file rather than assumed):
+`sdn.csv` is 12 comma-separated, double-quoted columns with **no header
+row** — `ent_num, SDN_Name, SDN_Type, Program, Title, Call_Sign, Vess_type,
+Tonnage, GRT, Vess_flag, Vess_owner, Remarks` — where an absent value is
+literally the string `-0-` rather than an empty field. `alt.csv` is 5
+columns: `ent_num, alt_num, alt_type, alt_name, alt_remarks`. `SDN_Type` is
+`individual` for people, `vessel`/`aircraft` for those, and blank (`-0-`)
+for the great majority of non-individual records, which this importer maps
+to `Company` — OFAC's flat CSV does not distinguish "a company" from "some
+other non-individual entity type" any more precisely than that.
+
+**Why this format over the alternatives OFAC also publishes:** the same
+service also serves an "Enhanced XML" export
+(`sdn_advanced.xml`-style, under `/api/PublicationPreview/exports/`) with
+richer structured fields (including, per its schema, dedicated DOB/place-of-
+birth/nationality features) — but parsing that would be substantially more
+code for a benefit this phase doesn't strictly need (`EntityAttribute`'s
+brief says every field is optional), and the flat CSV is lighter, well
+within what this phase's scope calls for, and is still the plainly
+documented, officially supported distribution format for exactly "primary
+names and aliases," which is what the brief asked this importer to read.
+Because the flat CSV has no structured DOB/nationality/place-of-birth
+fields at all, `OfacSdnListSource` extracts a best-effort date of birth and
+place of birth for `Person` records with a regex over the free-text
+`Remarks` column (`"DOB 10 Dec 1948"`, `"POB Egypt"` — patterns actually
+observed in the live file); nationality is left `null` for every OFAC-
+sourced record, since it isn't present in any reliably parseable form in
+this format. This is a deliberate, documented accuracy trade-off, not an
+oversight — `EntityAttribute`'s brief explicitly allows every field to be
+optional.
+
+**What was and wasn't tested against the live feed:** this environment
+*does* have working internet access, and `OfacSdnListSource`/`ListImporter`
+were actually run by hand, end to end, against the real live feed during
+development (not just inspected): 19,568 entities and 20,216 aliases
+downloaded and parsed, then imported into a real running SQL Server
+container as source list `OFAC-SDN` — landing all 19,568 rows in
+`SanctionedEntity`, generating 142,735 `NameToken` rows, and (significant
+for the atomic per-source-list merge design above) leaving the 50
+`SYNTHETIC` rows already in the same database completely untouched, proving
+`usp_MergeStagedImport`'s `WHERE SourceList = @SourceList` scoping actually
+isolates the two source lists from each other. Of the live entities, 10,117
+mapped to `Company`, 7,547 to `Person`, 1,562 to `Vessel`, and 342 to
+`Aircraft`; 8,874 had at least one alias; 7,218 individual records yielded
+a best-effort DOB/POB from the `Remarks` regex. What was **not** done is
+wire this into an *automated* test — the committed test suite deliberately
+only exercises `OfacSdnListSource`'s parsing/mapping logic against small
+saved local fixtures (and `ListImporter`/the schema end-to-end against the
+synthetic list via Testcontainers), so CI and any future developer's offline
+machine can run the full suite with zero internet access and without an
+~18-second, 19.5k-row download/import on every test run, per the brief's
+explicit requirement that the synthetic list is what tests depend on. To
+repeat the real import by hand, see the command in `docs/PLAN.md`'s Phase 3
+entry.
+
+## Phase 3: synthetic sample list format
+
+**Decision:** `data/sample/synthetic-list.csv` is a flat, header-led CSV with
+one row per entity: `SourceId,EntityType,PrimaryName,Aliases,AliasTypes,
+Programs,Remarks,ListedDate,UpdatedDate,DateOfBirth,Nationality,
+PlaceOfBirth`, where `Aliases`/`AliasTypes` are semicolon-separated lists
+(aligned by position; `AliasTypes` defaults every entry to `"aka"` when
+blank).
+
+**Reasoning:** this is this project's own format, not an imitation of
+OFAC's three-file layout — there's no reason to recreate OFAC's awkward
+`ent_num`-join-across-three-files shape for data this project owns outright,
+and a single flat file with one row per entity (aliases inlined) is much
+easier to read, review, and hand-edit. 50 entirely fictional records: 35
+persons (most with 2-3 alternate Latin transliterations of an Arabic name,
+directly exercising the abd-compound/vowel-confusability/definite-article
+rules documented in the Phase 2 decisions above; a mix of Western and one
+Italian-transliteration name for contrast), 10 companies, 3 vessels, and 2
+aircraft — deliberately spanning every `EntityKind` value. About a third of
+the person records also carry a date of birth/nationality/place of birth, and
+the rest deliberately omit them, to exercise `EntityAttribute`'s "all
+optional" requirement both ways.
+
+## Phase 3: new test project — SanctionScreen.Infrastructure.Tests
+
+**Decision:** the Testcontainers-backed import integration test lives in a
+new `tests/SanctionScreen.Infrastructure.Tests` project, not in the existing
+`tests/SanctionScreen.Api.IntegrationTests`.
+
+**Reasoning:** `SanctionScreen.Api.IntegrationTests` currently references
+only `SanctionScreen.Api`, and this phase's brief is explicit that the API
+project itself is out of scope beyond what's listed — pulling database-
+container test infrastructure into a test project whose whole purpose is
+API-level testing (full HTTP pipeline, `WebApplicationFactory`, the kind of
+thing Phase 4/5 will add) would blur that boundary for no benefit. A
+dedicated project that references only `SanctionScreen.Infrastructure`
+(and transitively `Domain`/`Matching`) keeps each test project's dependency
+graph honest about what it actually tests.
+
+## Phase 3: Testcontainers test also exercised against the docker-compose container
+
+**Decision:** besides the Testcontainers-based automated test (which starts
+its own disposable SQL Server container), the migrations/import were also
+run and manually verified against the long-lived SQL Server container
+started via `docker compose up -d sql-server` from the repo's own
+`docker-compose.yml` — the same container the eventual Phase 4 API will
+point at.
+
+**Reasoning:** the brief asks for both: an automated test that proves the
+import works, and hands-on verification against "the actual running SQL
+Server container." Testcontainers satisfies the former reliably and
+repeatably (fresh database every run, no state leakage between test runs);
+the docker-compose container is the one worth checking by hand because it's
+the one the rest of this project's stack (and a human reviewer) will
+actually interact with. No fallback was needed — Testcontainers worked
+against this machine's Docker Desktop without issue, so there was no
+Docker-in-this-environment problem to work around.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in
