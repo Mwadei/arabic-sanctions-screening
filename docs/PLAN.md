@@ -97,6 +97,34 @@ purpose-built for Arabic names.
   Jaro-Winkler decision and the Phase 5 candidate-pool-starvation bug and
   fix). `dotnet build` re-confirmed clean (0 warnings/0 errors) after this
   phase; no source, test, or database file was touched.
+- **Phase 7 — Review + delivery: done.** Fixed the two known bugs flagged at
+  the end of Phase 6 (Dockerfile's `COPY SanctionScreen.sln` referenced a file
+  that doesn't exist — fixed to copy `SanctionScreen.slnx`; `docker-compose.yml`
+  had no `ApiKeys` values at all — fixed with committed synthetic-data demo
+  defaults, see `docs/DECISIONS.md` for why that's safe here), then did a true
+  fresh-clone test: a real `git clone` of this repository (not a file copy)
+  into a clean temp folder, `dotnet build`/`dotnet test` run there (186 tests,
+  all passing — one more than Phase 6's 185; see below), and
+  `docker compose up --build` built and run completely fresh, with real
+  `curl` calls proving the health check, Swagger UI, the demo page, API-key
+  auth (401/403), the admin refresh endpoint, batch screening, entity lookup,
+  rate limiting (429 on the 31st request in a window), and both a Latin- and
+  an Arabic-script screening call all actually work end to end — not just
+  that the containers came up. That process found and fixed two more bugs
+  neither Phase 6 nor any earlier phase had caught: a missing
+  `.dockerignore` (a host-built `obj/` directory, if one happened to exist
+  from running `dotnet build` locally first, would get copied over the
+  container's own fresh restore and break `dotnet publish` with a confusing
+  Windows-path NuGet error), and `MigrationRunner` assuming its target
+  database already existed rather than creating it — true for every
+  developer's own hand-created local database and for Testcontainers' default
+  connection string (which targets `master`), but not true for a brand-new
+  SQL Server container with nothing in it yet, which is exactly what
+  `docker compose up` itself produces. Each fix was re-verified against
+  another fresh clone before being considered resolved; see `docs/DECISIONS.md`
+  for all four fixes' full reasoning and `docs/DELIVERY.md` for the complete
+  delivery report. No GitHub repository was created and no remote was
+  touched — publishing remains a separate decision for the developer.
 
 ### Why phases 3–5 were paused, and why that's now resolved
 
@@ -193,7 +221,9 @@ A fresh-clone build/test run to catch anything that only worked because of
 leftover local state, and a `docs/DELIVERY.md` report summarizing the result.
 
 **Done when:** the fresh clone builds and passes tests. Then **stop** and wait
-for the human before ever creating a public GitHub repository.
+for the human before ever creating a public GitHub repository. **Done** — see
+the Phase 7 entry in Status above and `docs/DELIVERY.md`. No GitHub
+repository was created; that remains the developer's own call.
 
 ## Solution layout
 
@@ -207,7 +237,7 @@ SanctionScreen/
 │   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger UI, wwwroot/ static demo page
 ├── tests/
 │   ├── SanctionScreen.Matching.Tests/          # xUnit — Phase 2, 122 tests
-│   ├── SanctionScreen.Infrastructure.Tests/    # xUnit — Phase 3/5, 20 tests (import/schema + OFAC CSV parsing + the Phase 5 candidate-pool-starvation fix)
+│   ├── SanctionScreen.Infrastructure.Tests/    # xUnit — Phase 3/5/7, 21 tests (import/schema + OFAC CSV parsing + the Phase 5 candidate-pool-starvation fix + the Phase 7 fresh-database-creation fix)
 │   ├── SanctionScreen.Application.Tests/       # xUnit — Phase 4, 28 tests (handlers against fake repositories)
 │   └── SanctionScreen.Api.IntegrationTests/    # xUnit — Phase 5, 15 tests (WebApplicationFactory + Testcontainers, full HTTP pipeline)
 ├── benchmarks/SanctionScreen.Benchmarks/   # BenchmarkDotNet — Phase 5, see docs/benchmark-results.md
