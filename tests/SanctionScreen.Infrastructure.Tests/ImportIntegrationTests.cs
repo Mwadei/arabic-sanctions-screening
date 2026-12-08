@@ -162,6 +162,82 @@ public sealed class ImportIntegrationTests : IClassFixture<ImportTestFixture>
     }
 
     [Fact]
+    public async Task GetCandidatesByPhoneticKeys_PerKeyCapGivesARareKeyItsOwnBudgetEvenWhenAPopularKeyIsSwamped()
+    {
+        // Reproduces (and proves the fix for) the Phase 4 candidate-pool-
+        // starvation bug recorded in docs/DECISIONS.md: a screening call
+        // generates one phonetic key per name token, and the real incident
+        // had the target entity reachable via TWO keys — one ("mohamed")
+        // shared by 200+ low-Id OFAC entries, one ("alrashidi") essentially
+        // unique to it. The old global TOP(@MaxResults) ORDER BY e.Id cap let
+        // the popular key's noise fill the entire budget before the rare
+        // key's lone, genuine match was ever considered. This test builds
+        // that exact shape directly against the schema (205 decoys sharing
+        // one popular key, inserted — and so Id-assigned — before a target
+        // entity that also carries a second, rare key of its own) and proves
+        // usp_GetCandidatesByPhoneticKeys (migration 005) now finds the
+        // target when both keys are requested together, the same way the
+        // real screening pipeline requests every one of a name's tokens'
+        // keys in a single call.
+        const string popularKey = "ZZPOPUL";
+        const string rareKey = "ZZRAREX";
+        const string sourceList = "STARVETEST";
+        const int decoyCount = 205;
+
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+
+        for (int i = 0; i < decoyCount; i++)
+        {
+            long decoyId = await InsertEntityAsync(connection, sourceList, $"DECOY-{i:000}", $"Decoy Person {i}");
+            await InsertNameTokenAsync(connection, decoyId, $"decoy{i}", popularKey, tokenOrder: 0);
+        }
+
+        long targetId = await InsertEntityAsync(connection, sourceList, "TARGET-STARVED", "Popular Rareword");
+        await InsertNameTokenAsync(connection, targetId, "popular", popularKey, tokenOrder: 0);
+        await InsertNameTokenAsync(connection, targetId, "rareword", rareKey, tokenOrder: 1);
+
+        var repository = new CandidateLookupRepository(ConnectionString);
+
+        // Sanity check on the test's own setup: requesting ONLY the popular
+        // key still starves the target, since 206 entities (205 decoys + the
+        // target, which is the highest-Id of the lot) compete for that one
+        // key's 200-per-key budget. A per-key cap still caps that one key —
+        // an accepted, documented limit (see migration 005's comments), not
+        // something this test expects to be rescued by itself.
+        IReadOnlyList<CandidateEntity> popularKeyOnly = await repository.GetCandidatesAsync(new[] { popularKey });
+        Assert.DoesNotContain(popularKeyOnly, c => c.SourceId == "TARGET-STARVED");
+
+        // Requesting both keys together — exactly what NameScreeningEngine
+        // does for a real multi-token name — now surfaces the target via the
+        // rare key's own, unswamped budget, regardless of how many entities
+        // compete for the popular key.
+        IReadOnlyList<CandidateEntity> bothKeys = await repository.GetCandidatesAsync(new[] { popularKey, rareKey });
+        Assert.Contains(bothKeys, c => c.SourceId == "TARGET-STARVED" && c.SourceList == sourceList);
+    }
+
+    private static async Task<long> InsertEntityAsync(SqlConnection connection, string sourceList, string sourceId, string primaryName)
+    {
+        return await connection.ExecuteScalarAsync<long>(
+            """
+            INSERT INTO dbo.SanctionedEntity (SourceList, SourceId, EntityType, PrimaryName)
+            OUTPUT INSERTED.Id
+            VALUES (@SourceList, @SourceId, N'Person', @PrimaryName)
+            """,
+            new { SourceList = sourceList, SourceId = sourceId, PrimaryName = primaryName });
+    }
+
+    private static Task InsertNameTokenAsync(SqlConnection connection, long entityId, string tokenText, string phoneticKey, int tokenOrder)
+    {
+        return connection.ExecuteAsync(
+            """
+            INSERT INTO dbo.NameToken (EntityId, TokenText, PhoneticKey, TokenOrder, IsConnector)
+            VALUES (@EntityId, @TokenText, @PhoneticKey, @TokenOrder, 0)
+            """,
+            new { EntityId = entityId, TokenText = tokenText, PhoneticKey = phoneticKey, TokenOrder = tokenOrder });
+    }
+
+    [Fact]
     public async Task ScreeningAuditRepository_WritesARetrievableAuditRow()
     {
         var repository = new ScreeningAuditRepository(ConnectionString);

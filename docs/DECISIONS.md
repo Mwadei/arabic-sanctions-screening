@@ -440,6 +440,44 @@ actually interact with. No fallback was needed — Testcontainers worked
 against this machine's Docker Desktop without issue, so there was no
 Docker-in-this-environment problem to work around.
 
+## Phase 5: candidate-pool-starvation fix — per-key cap via migration 005, not an edit to 003
+
+**Decision:** `usp_GetCandidatesByPhoneticKeys` (migration
+`005_fix_candidate_lookup_per_key_cap.sql`) now caps its result set PER
+requested phonetic key, using `ROW_NUMBER() OVER (PARTITION BY nt.PhoneticKey
+ORDER BY EntityId) <= @MaxResultsPerKey`, rather than the old single global
+`TOP (@MaxResults) ... ORDER BY e.Id` across every requested key's matches
+combined. The parameter is renamed `@MaxResults` -> `@MaxResultsPerKey` to
+make the new semantics explicit at the call site; `CandidateLookupRepository`
+still exposes a public `maxResults` parameter (unchanged call sites in
+`SanctionScreen.Application`/its tests), just passed through to the renamed
+stored-procedure parameter. This is a brand-new migration file, not an edit
+to `003_create_types_and_procedures.sql`, because `MigrationRunner` tracks
+applied migrations by filename in `dbo.SchemaMigrations` and 003 has already
+run against every database this project has touched, including the
+long-lived `docker-compose` container holding the full OFAC-SDN import —
+editing 003 in place would never re-run there.
+
+**Reasoning:** this closes the "known limitation" flagged at the end of
+Phase 4's decision log. The real incident: screening "Mohamad Alrashidi"
+generates two phonetic keys (one matching 200+ low-Id OFAC entries, one
+matching essentially only the target synthetic entity); the old global cap
+let the first key's noise consume the entire budget before the second key's
+lone genuine match was ever considered, even though the target entity itself
+carried both keys. Capping per key instead means a candidate reachable only
+through a rare key always gets that key's own, independent budget, regardless
+of how swamped an unrelated popular key is — exactly the property the real
+screening pipeline needs, since it requests every one of a name's tokens'
+keys in one call. This is a documented, accepted partial fix, not a claim
+that candidate starvation is now impossible: a single key with more genuine
+matches than `@MaxResultsPerKey` allows still drops the excess (ordered by
+`EntityId`, so still favors earlier-imported entities) — proved directly in
+`SanctionScreen.Infrastructure.Tests`' new
+`GetCandidatesByPhoneticKeys_PerKeyCapGivesARareKeyItsOwnBudgetEvenWhenAPopularKeyIsSwamped`,
+which asserts both halves: a single swamped key still starves (sanity check
+on the test's own setup) and the same target surfaces once its second, rare
+key is requested alongside it.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

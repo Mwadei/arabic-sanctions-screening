@@ -18,6 +18,14 @@ namespace SanctionScreen.Infrastructure.Repositories;
 /// existing Phase 3 calls (which expect the original <see cref="CandidateEntity"/>
 /// return shape) keep working unmodified.
 /// </summary>
+/// <remarks>
+/// <paramref name="maxResults"/> on <see cref="GetCandidatesAsync"/> is kept as
+/// the public parameter name for source compatibility, but as of migration
+/// 005 it is passed through to the stored procedure's renamed
+/// <c>@MaxResultsPerKey</c> parameter: the cap now applies PER requested
+/// phonetic key, not globally across all of them combined — see
+/// 005_fix_candidate_lookup_per_key_cap.sql and docs/DECISIONS.md for why.
+/// </remarks>
 public sealed class CandidateLookupRepository : ICandidateLookupRepository
 {
     private readonly string _connectionString;
@@ -39,7 +47,7 @@ public sealed class CandidateLookupRepository : ICandidateLookupRepository
 
         var parameters = new DynamicParameters();
         parameters.Add("PhoneticKeys", table.AsTableValuedParameter("dbo.PhoneticKeyList"));
-        parameters.Add("MaxResults", maxResults);
+        parameters.Add("MaxResultsPerKey", maxResults);
 
         await using var connection = new SqlConnection(_connectionString);
         var rows = await connection.QueryAsync<CandidateEntity>(new CommandDefinition(

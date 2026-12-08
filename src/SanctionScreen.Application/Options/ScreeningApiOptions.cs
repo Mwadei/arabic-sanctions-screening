@@ -25,6 +25,11 @@ public sealed class ScreeningApiOptions
     /// Upper bound on the candidate pool size fetched from
     /// <c>usp_GetCandidatesByPhoneticKeys</c> before scoring — a performance
     /// cap, independent of (and typically larger than) <see cref="DefaultMaxResults"/>.
+    /// As of migration 005 this cap applies PER requested phonetic key, not
+    /// globally across every key a name's tokens produce combined — see
+    /// docs/DECISIONS.md for why (a popular key used to be able to crowd a
+    /// genuine match reachable only through a different, rarer key entirely
+    /// out of the pool).
     /// </summary>
     public int MaxCandidatePoolSize { get; set; } = 200;
 
