@@ -28,9 +28,9 @@ public sealed class ImportTestFixture : IAsyncLifetime
         string migrationsDirectory = Path.Combine(AppContext.BaseDirectory, "Migrations");
         var runner = new MigrationRunner(ConnectionString, migrationsDirectory);
         IReadOnlyList<string> applied = await runner.ApplyAsync();
-        if (applied.Count != 3)
+        if (applied.Count != 4)
         {
-            throw new InvalidOperationException($"Expected 3 migrations to apply, applied {applied.Count}: {string.Join(", ", applied)}");
+            throw new InvalidOperationException($"Expected 4 migrations to apply, applied {applied.Count}: {string.Join(", ", applied)}");
         }
 
         string csvPath = Path.Combine(AppContext.BaseDirectory, "TestData", "synthetic-list.csv");

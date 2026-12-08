@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using SanctionScreen.Application.Abstractions;
 
 namespace SanctionScreen.Infrastructure.Repositories;
 
@@ -9,10 +10,15 @@ namespace SanctionScreen.Infrastructure.Repositories;
 /// the <c>dbo.PhoneticKeyList</c> table-valued parameter from a set of
 /// phonetic keys (typically produced by running an incoming query name
 /// through <see cref="SanctionScreen.Matching.NormalizedNameBuilder"/> and
-/// <see cref="SanctionScreen.Matching.PhoneticKeyGenerator"/>, which the
-/// Phase 4 application layer will own) and returns the candidate entities.
+/// <see cref="SanctionScreen.Matching.PhoneticKeyGenerator"/>) and returns the
+/// candidate entities. Also implements Phase 4's
+/// <see cref="ICandidateLookupRepository"/> via an explicit interface member
+/// (see <see cref="GetCandidatesForScreeningAsync"/>) rather than changing
+/// <see cref="GetCandidatesAsync"/> itself, so <c>SanctionScreen.Infrastructure.Tests</c>'
+/// existing Phase 3 calls (which expect the original <see cref="CandidateEntity"/>
+/// return shape) keep working unmodified.
 /// </summary>
-public sealed class CandidateLookupRepository
+public sealed class CandidateLookupRepository : ICandidateLookupRepository
 {
     private readonly string _connectionString;
 
@@ -43,5 +49,17 @@ public sealed class CandidateLookupRepository
             cancellationToken: cancellationToken));
 
         return rows.ToList();
+    }
+
+    /// <summary>Explicit <see cref="ICandidateLookupRepository"/> implementation: maps <see cref="CandidateEntity"/> rows into Application's own <see cref="CandidateMatch"/> DTO.</summary>
+    async Task<IReadOnlyList<CandidateMatch>> ICandidateLookupRepository.GetCandidatesAsync(
+        IEnumerable<string> phoneticKeys, int maxResults, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<CandidateEntity> rows = await GetCandidatesAsync(phoneticKeys, maxResults, cancellationToken);
+        return rows
+            .Select(row => new CandidateMatch(
+                row.Id, row.SourceList, row.SourceId, row.EntityType, row.PrimaryName,
+                row.Programs, row.Remarks, row.ListedDate, row.UpdatedDate))
+            .ToList();
     }
 }

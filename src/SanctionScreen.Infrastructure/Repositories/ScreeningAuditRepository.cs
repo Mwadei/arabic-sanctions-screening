@@ -1,11 +1,12 @@
 using System.Data;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using SanctionScreen.Application.Abstractions;
 
 namespace SanctionScreen.Infrastructure.Repositories;
 
-/// <summary>Thin Dapper wrapper around <c>usp_WriteScreeningAudit</c>.</summary>
-public sealed class ScreeningAuditRepository
+/// <summary>Thin Dapper wrapper around <c>usp_WriteScreeningAudit</c>; also Phase 4's <see cref="IScreeningAuditRepository"/> (the signature already matched exactly, so no adapter is needed).</summary>
+public sealed class ScreeningAuditRepository : IScreeningAuditRepository
 {
     private readonly string _connectionString;
 
