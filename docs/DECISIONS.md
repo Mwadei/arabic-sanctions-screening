@@ -579,6 +579,42 @@ phase's integration test calls the real HTTP endpoint, rather than the
 Application-layer unit tests, which call `NameScreeningEngine` directly and
 so never exercise model binding's own `[Required]` check at all).
 
+## Phase 5: benchmarks — real NameScreeningEngine against the live docker-compose database, not a simplified stand-in
+
+**Decision:** `SanctionScreen.Benchmarks` (previously an empty stub) adds two
+`[Benchmark]` classes: `MatchingEngineBenchmarks` calls
+`NameMatchEngine.Match` directly (pure in-memory, no I/O at all — the Phase 2
+engine in isolation) and `ScreeningBenchmarks` constructs the real
+`NameScreeningEngine` with the real `CandidateLookupRepository`/
+`CandidateDetailRepository`/`ScreeningAuditRepository` Infrastructure classes,
+pointed at a connection string that defaults to `docker-compose.yml`'s own
+already-committed local-dev credentials (overridable via the
+`SANCTIONSCREEN_BENCHMARK_CONNECTION` environment variable), and calls
+`ScreenAsync` exactly as `ScreeningController` does. The project gained
+`ProjectReference`s to `SanctionScreen.Application` and
+`SanctionScreen.Infrastructure` for this. Results are written by hand into
+`docs/benchmark-results.md` from one real `dotnet run -c Release` run on this
+machine (BenchmarkDotNet's own raw per-iteration artifacts stay gitignored
+under `BenchmarkDotNet.Artifacts/`, already covered by the existing
+`.gitignore` entry).
+
+**Reasoning:** the brief asks for "a single name screening against the full
+candidate pool at realistic scale" using the already-imported ~19,568-entity
+OFAC dataset, specifically so the number reflects real production code, not
+a simplified approximation — constructing the actual `NameScreeningEngine`
+with the actual Dapper repositories against the actual long-lived database
+is the only way to honestly claim that. Reusing `docker-compose.yml`'s
+already-public, documented, throwaway dev password (the same one
+`docs/PLAN.md`'s own manual-run instructions already show in plain text) is
+not a new secret — hardcoding a *default* for a *benchmark* convenience is
+materially different from configuring it for a deployed API, and the
+environment-variable override keeps a path open for anyone whose local setup
+differs. Keeping `MatchingEngineBenchmarks` in a separate class with zero
+I/O is what makes it possible to tell network/database time apart from pure
+matching-engine CPU time in the results — see `docs/benchmark-results.md`
+for that comparison and what it means for where a real optimization effort
+would need to focus.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

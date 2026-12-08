@@ -49,7 +49,39 @@ purpose-built for Arabic names.
   = 169 tests, all green). See `docs/DECISIONS.md` for the design decisions
   this phase made, including one known candidate-pool limitation flagged for
   Phase 5.
-- **Phase 5 — Demo/integration/perf: not started.**
+- **Phase 5 — Demo/integration/perf: done.** Fixed the candidate-pool-
+  starvation limitation Phase 4 flagged: `usp_GetCandidatesByPhoneticKeys`
+  (migration 005) now caps candidates per requested phonetic key instead of
+  globally, proven by a new `SanctionScreen.Infrastructure.Tests` case (205
+  decoy entities sharing a popular key no longer crowd out a target entity
+  reachable via a second, rare key) and confirmed live against the real
+  OFAC-scale database: a screening call for "Mohamad Al Rashidi" — the exact
+  query that used to return only OFAC noise — now correctly returns SYN-001
+  at score 1.0. Added a static demo page (`src/SanctionScreen.Api/wwwroot/`:
+  plain HTML/CSS/JS, Arabic-aware RTL input, threshold slider, a results
+  table with a score bar and expandable per-match explanation), manually
+  verified against the live API with both an Arabic-script and a Latin-
+  transliteration query, both rendering real matches with populated
+  explanations. `SanctionScreen.Api.IntegrationTests` (previously an empty
+  stub) now boots the real API via `WebApplicationFactory<Program>` against
+  its own disposable Testcontainers SQL Server (fully isolated from the
+  long-lived `docker compose` database), covering an end-to-end Arabic-name
+  match, batch screening, entity lookup, list status, the admin-gated
+  refresh endpoint (allowed and forbidden), auth rejection, validation
+  errors, and the health check — 15 tests, all green.
+  `SanctionScreen.Benchmarks` (previously an empty stub) now measures both a
+  full screening call against the live ~19,568-entity OFAC-scale database
+  (31.77 ms mean) and the pure in-memory matching engine cost with no I/O
+  (2.582 μs mean) — see `docs/benchmark-results.md` for the real numbers
+  from an actual run on this machine and what the roughly 12,300x gap
+  between them means for where screening latency actually comes from.
+  Final count: `SanctionScreen.Matching.Tests` 122 + `SanctionScreen.Application.Tests`
+  28 + `SanctionScreen.Infrastructure.Tests` 20 (19 Phase 3/4 + 1 new) +
+  `SanctionScreen.Api.IntegrationTests` 15 (new) = 185 tests, all passing;
+  `dotnet build` is 0 warnings/0 errors across the whole solution. See
+  `docs/DECISIONS.md` for this phase's design decisions, including the
+  demo page's API-key handling and the two distinct 400-shape finding from
+  the integration tests.
 
 ### Why phases 3–5 were paused, and why that's now resolved
 
@@ -156,14 +188,14 @@ SanctionScreen/
 │   ├── SanctionScreen.Matching/        # Pure matching engine — no I/O, no DB, no web
 │   ├── SanctionScreen.Application/     # Commands, queries, handlers, interfaces, DTOs — zero NuGet packages
 │   ├── SanctionScreen.Infrastructure/  # Dapper repositories, migration runner, synthetic + OFAC importers
-│   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger UI
+│   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger UI, wwwroot/ static demo page
 ├── tests/
 │   ├── SanctionScreen.Matching.Tests/          # xUnit — Phase 2, 122 tests
-│   ├── SanctionScreen.Infrastructure.Tests/    # xUnit — Phase 3: Testcontainers import/schema tests + OFAC CSV parsing tests
+│   ├── SanctionScreen.Infrastructure.Tests/    # xUnit — Phase 3/5, 20 tests (import/schema + OFAC CSV parsing + the Phase 5 candidate-pool-starvation fix)
 │   ├── SanctionScreen.Application.Tests/       # xUnit — Phase 4, 28 tests (handlers against fake repositories)
-│   └── SanctionScreen.Api.IntegrationTests/    # stub — Phase 5
-├── benchmarks/SanctionScreen.Benchmarks/   # stub this run (BenchmarkDotNet, wired up later)
-├── database/migrations/                # 001_create_schema.sql, 002_create_staging_tables.sql, 003_create_types_and_procedures.sql, 004_create_phase4_procedures.sql
+│   └── SanctionScreen.Api.IntegrationTests/    # xUnit — Phase 5, 15 tests (WebApplicationFactory + Testcontainers, full HTTP pipeline)
+├── benchmarks/SanctionScreen.Benchmarks/   # BenchmarkDotNet — Phase 5, see docs/benchmark-results.md
+├── database/migrations/                # 001_create_schema.sql, 002_create_staging_tables.sql, 003_create_types_and_procedures.sql, 004_create_phase4_procedures.sql, 005_fix_candidate_lookup_per_key_cap.sql
 ├── data/sample/synthetic-list.csv      # 50 fictional entities, applied by SyntheticCsvListSource
 ├── docs/                                # this plan, decisions log, package log
 ├── .github/workflows/ci.yml            # restore, build, test on push/PR
