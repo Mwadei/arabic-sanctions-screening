@@ -37,9 +37,16 @@ public sealed class MigrationRunner
     /// Applies every migration file not yet recorded in
     /// <c>dbo.SchemaMigrations</c>, in filename order. Returns the filenames
     /// actually applied (empty if the database was already up to date).
+    /// Creates the target database itself first if it doesn't exist yet —
+    /// a brand-new SQL Server instance (such as a freshly started
+    /// <c>docker compose</c> container) has no databases beyond the system
+    /// ones, and the configured connection string names one specifically
+    /// (<c>SanctionScreen</c>), which nothing else ever creates.
     /// </summary>
     public async Task<IReadOnlyList<string>> ApplyAsync(CancellationToken cancellationToken = default)
     {
+        await EnsureDatabaseExistsAsync(cancellationToken);
+
         await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
@@ -61,6 +68,35 @@ public sealed class MigrationRunner
         }
 
         return applied;
+    }
+
+    /// <summary>
+    /// Connects to <c>master</c> on the same server (same credentials, just a
+    /// different <c>Initial Catalog</c>) and creates the configured
+    /// connection string's target database if it isn't there yet. A no-op
+    /// when no specific database is configured, or it's already
+    /// <c>master</c> itself (e.g. Testcontainers' default connection string,
+    /// which names no database at all).
+    /// </summary>
+    private async Task EnsureDatabaseExistsAsync(CancellationToken cancellationToken)
+    {
+        var builder = new SqlConnectionStringBuilder(_connectionString);
+        string databaseName = builder.InitialCatalog;
+        if (string.IsNullOrEmpty(databaseName) || string.Equals(databaseName, "master", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        builder.InitialCatalog = "master";
+        await using var masterConnection = new SqlConnection(builder.ConnectionString);
+        await masterConnection.OpenAsync(cancellationToken);
+
+        string escapedIdentifier = databaseName.Replace("]", "]]");
+        string escapedLiteral = databaseName.Replace("'", "''");
+        string sql = $"IF DB_ID(N'{escapedLiteral}') IS NULL CREATE DATABASE [{escapedIdentifier}];";
+
+        await using var command = new SqlCommand(sql, masterConnection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private IEnumerable<string> GetMigrationFilesInOrder()

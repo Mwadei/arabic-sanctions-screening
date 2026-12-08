@@ -715,6 +715,43 @@ else has already been built on the host, which is the property worth having
 even though a truly fresh `git clone` (with nothing built in it yet) would
 not itself have reproduced this exact failure.
 
+## Phase 7: MigrationRunner now creates its own target database
+
+**Decision:** `MigrationRunner.ApplyAsync` now connects to `master` first (same
+server/credentials, different `Initial Catalog`) and runs
+`IF DB_ID(N'<name>') IS NULL CREATE DATABASE [<name>];` for the connection
+string's configured database, before doing anything else — a no-op when no
+specific database is configured, or it's already `master`. A new test,
+`MigrationRunnerTests.ApplyAsync_CreatesTheConfiguredDatabaseAndIsIdempotent`,
+proves both that this creates the database and that a second run against the
+same now-existing database is still a clean no-op (`SanctionScreen.Infrastructure.Tests`
+is now 21 tests, bringing the solution total to 186).
+
+**Reasoning:** found live, running the fresh-clone `docker compose up --build`
+stack end to end this phase: the API container crashed on startup with
+`SqlException: Cannot open database "SanctionScreen" ... Login failed for
+user 'sa'`. A brand-new SQL Server container (such as the one `docker compose
+up` itself just created) has no databases beyond the system ones — nothing
+had ever created the `SanctionScreen` database itself, only its *schema*
+(`MigrationRunner` always assumed the database already existed and only
+handled the tables/procedures inside it). This had gone completely unnoticed
+until now because every other path that exercises `MigrationRunner` in this
+project's history was manual against a database a developer had already
+created by hand ahead of time (see `docs/PLAN.md`'s Phase 3 manual-run
+instructions, which literally say "create the `SanctionScreen` database if it
+doesn't exist yet" as a separate, assumed step) — and every *automated* test
+(`ImportTestFixture`) uses Testcontainers' own default connection string,
+which names no database at all and so connects to `master` implicitly,
+never exercising this code path either. `docker compose up --build` is the
+first and only path in this project's history that hands `MigrationRunner` a
+connection string naming a database on a server that has never had anything
+run against it before — exactly the "zero manual steps" scenario Phase 7 is
+meant to prove works, so this is squarely the kind of gap Phase 7 exists to
+catch. Doing this inside `MigrationRunner` itself (rather than, say, a
+separate bootstrap script) keeps the fix in the one place every caller
+(the API at startup, `docs/PLAN.md`'s manual-run snippet, every test fixture)
+already goes through.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

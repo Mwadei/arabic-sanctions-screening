@@ -61,7 +61,7 @@ today, the GIF just hasn't been captured yet.)*
 - **Real OFAC SDN importer** alongside a 50-entity synthetic sample list, so
   the whole stack is testable and demoable without needing the real feed.
 - **Docker Compose stack** — API + SQL Server 2022 in two services.
-- **185 automated tests, all green**, across the matching engine,
+- **186 automated tests, all green**, across the matching engine,
   application layer, database/import, and a full-HTTP-pipeline integration
   suite — see [Tests](#tests) below.
 
@@ -347,15 +347,15 @@ Returns plain-text `Healthy` (200) or `Unhealthy` (503), backed by a real
 
 ## Tests
 
-185 automated tests, all passing, across four test projects:
+186 automated tests, all passing, across four test projects:
 
 | Project | What it covers | Tests |
 |---|---:|---:|
 | `SanctionScreen.Matching.Tests` | Normalization, transliteration, Jaro-Winkler, phonetic keys, scoring — every mandatory Arabic test case | 122 |
 | `SanctionScreen.Application.Tests` | CQRS handlers against fake repositories (validation, scoring pipeline, alias selection) | 28 |
-| `SanctionScreen.Infrastructure.Tests` | Schema/migrations/import against a real, disposable SQL Server (Testcontainers) | 20 |
+| `SanctionScreen.Infrastructure.Tests` | Schema/migrations/import against a real, disposable SQL Server (Testcontainers) | 21 |
 | `SanctionScreen.Api.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory`, against its own isolated database | 15 |
-| **Total** | | **185** |
+| **Total** | | **186** |
 
 `dotnet build` is clean across the whole solution: 0 warnings, 0 errors.
 
