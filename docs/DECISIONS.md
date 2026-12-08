@@ -449,3 +449,307 @@ alternatives, and the project should take as few packages as possible.
 **Reasoning:** this is a direct requirement from the brief, aimed at keeping
 the dependency footprint small, auditable, and defensible in a portfolio
 project meant to demonstrate the author's own engineering judgment.
+
+## Phase 4: hand-rolled CQRS dispatcher, zero packages in Application
+
+**Decision:** `SanctionScreen.Application` defines its own minimal
+`ICommand<TResult>`/`IQuery<TResult>`/`ICommandHandler`/`IQueryHandler`
+markers plus a single `Dispatcher` that resolves the right handler type via
+reflection (`ICommandHandler<,>.MakeGenericType(...)`) against a plain
+`System.IServiceProvider` and invokes it with `MethodInfo.Invoke`. No
+MediatR (ruled out in Phase 1's plan) and, just as deliberately, no
+`Microsoft.Extensions.DependencyInjection.Abstractions` package either —
+`Dispatcher` depends only on the base-class-library `IServiceProvider`
+(`object? GetService(Type)`), not that package's `GetRequiredService`
+extension method.
+
+**Reasoning:** the whole point of ruling out MediatR was to keep this piece
+of plumbing small and fully owned; reflection plus one interface marker per
+request/response shape is the entire mechanism needed and is easy to read
+top to bottom. Avoiding the DI abstractions package on top of that means
+`SanctionScreen.Application` has exactly the same zero-NuGet-package profile
+`SanctionScreen.Matching` has always had — every actual service registration
+(handlers, repositories, options) happens in `SanctionScreen.Api`'s
+composition root (`Composition/ServiceRegistration.cs`), which already has
+the ASP.NET Core shared framework's DI container, so nothing is lost by
+keeping Application itself dependency-free.
+
+## Phase 4: Dispatcher must be registered Scoped, not Singleton
+
+**Decision:** `IDispatcher`/`Dispatcher` is registered with
+`services.AddScoped<IDispatcher, Dispatcher>()`, not `AddSingleton`.
+
+**Reasoning:** found the hard way during this phase's manual end-to-end
+verification — registering `Dispatcher` as a Singleton meant the
+`IServiceProvider` ASP.NET Core injected into its constructor was the
+container's *root* provider (captured once, at singleton-creation time), and
+every repository/handler in this phase is registered Scoped (one Dapper
+connection's worth of lifetime per HTTP request). Resolving a Scoped service
+from the root provider is exactly the mistake ASP.NET Core's scope validator
+exists to catch, and it failed loudly and immediately
+(`InvalidOperationException: Cannot resolve scoped service ... from root
+provider`) the first time any endpoint actually dispatched a query. Making
+`Dispatcher` itself Scoped means it receives the current request's scoped
+provider instead, which can resolve both Scoped and Singleton services
+correctly.
+
+## Phase 4: Application-level repository ports, adapted onto Phase 3's concrete repositories
+
+**Decision:** `SanctionScreen.Application.Abstractions` defines its own
+repository interfaces (`ICandidateLookupRepository`, `IScreeningAuditRepository`,
+`ICandidateDetailRepository`, `IEntityRepository`, `IListStatusRepository`,
+`IListImportService`) with their own plain-record DTOs
+(`CandidateMatch`, `CandidateDetail`, `EntityDetail`, `ListStatusEntry`, ...),
+separate from the Dapper-row types `SanctionScreen.Infrastructure.Repositories`
+already defined in Phase 3 (`CandidateEntity`). `CandidateLookupRepository`
+implements `ICandidateLookupRepository` via an **explicit** interface member
+(mapping `CandidateEntity` rows to `CandidateMatch`) rather than changing its
+existing public `GetCandidatesAsync` method, and `ScreeningAuditRepository`
+implements `IScreeningAuditRepository` directly since its existing method
+signature already matched exactly.
+
+**Reasoning:** `SanctionScreen.Infrastructure`'s `.csproj` already referenced
+`SanctionScreen.Application` from Phase 3 onward (so Infrastructure can
+implement Application's ports), which means the dependency only goes one
+way — Application cannot reference Infrastructure's `CandidateEntity` type
+without a circular project reference, so Application needs its own DTO
+shape. Doing the `CandidateLookupRepository` adaptation as an *explicit*
+interface implementation, rather than changing its existing public method,
+means `SanctionScreen.Infrastructure.Tests`' Phase 3 tests (which call
+`GetCandidatesAsync` directly and assert on `CandidateEntity` fields) keep
+working completely unmodified — only the migration-count assertion in
+`ImportTestFixture` needed updating, to 4, since this phase adds a fourth
+migration file.
+
+## Phase 4: new migration 004 adds two stored procedures and one more table type, nothing structural
+
+**Decision:** `database/migrations/004_create_phase4_procedures.sql` adds
+`dbo.EntityIdList` (a second table-valued-parameter type, alongside Phase 3's
+`dbo.PhoneticKeyList`) and three new procedures: `usp_GetCandidateDetails`
+(aliases + attributes for a set of candidate entity ids, one round trip),
+`usp_GetEntityDetail` (full detail for one entity, backing `GET
+/entities/{id}`), and `usp_GetListStatus` (latest import run per source
+list, backing `GET /lists/status`). No existing table or procedure from
+001–003 is altered.
+
+**Reasoning:** Phase 3's Infrastructure already covered candidate lookup and
+audit writes; this phase's new routes (entity detail, list status) and the
+screening pipeline's need for alias/attribute data per candidate (see the
+next entry) are new query shapes that didn't exist before, and the brief is
+explicit that any new query goes through Infrastructure as a T-SQL stored
+procedure, never raw SQL in Application/Api. Keeping it to one additive
+migration file (rather than editing 001–003) matches the numbered-migration
+convention the project already uses, and the Testcontainers-based
+`ImportTestFixture` now expects 4 applied migrations instead of 3 to match.
+
+## Phase 4: screening scores the input against the primary name AND every alias, keeping the best
+
+**Decision:** for each phonetic-key candidate, `NameScreeningEngine` calls
+`NameMatchEngine.Match` once against the candidate's `PrimaryName` and once
+more per alias (fetched in bulk via `usp_GetCandidateDetails`), and keeps
+whichever comparison scored highest as that candidate's result — its
+`MatchedName` in the API response is whichever spelling won, not always the
+primary name.
+
+**Reasoning:** Phase 3's own decision log flagged this directly: "A caller
+that also wants the full alias list for a candidate (which the Phase 4
+application layer scoring pipeline will) can query EntityAlias by EntityId
+directly." A candidate entity's primary name is sometimes in a different
+script or style than any of its aliases (the synthetic list's own SYN-001
+has an Arabic-script primary name and four Latin alias spellings); scoring
+only the primary name would under-report genuine matches whenever the best
+transliteration happens to live on an alias row instead. Verified directly
+in this phase's manual testing: `FakeCandidateDetailRepository`-backed unit
+test `ScreenName_PrefersTheBestScoringAliasOverThePrimaryName`, and live
+against the real database where SYN-003 (عبدالرحمن القحطاني) scores 1.0 by
+matching its alias "Abdul Rahman Al-Qahtani"-style spellings, not its raw
+Arabic primary name directly (though in that particular case the primary
+name alone would also have scored well, since both normalize through the
+same Arabic transliteration pipeline).
+
+## Phase 4: admin list-refresh endpoint — source selection and default
+
+**Decision:** `POST /api/v1/lists/refresh` takes an optional `source` query
+parameter ("synthetic" or "ofac", case-insensitive), defaulting to
+"synthetic" when omitted, and rejects anything else with a 400. It is
+implemented by a new `SanctionScreen.Infrastructure.Import.ListImportService`
+that wraps the Phase 3 `ListImporter` plus `SyntheticCsvListSource`/
+`OfacSdnListSource`, behind a new `IListImportService` port in Application.
+
+**Reasoning:** the brief doesn't specify which list "re-trigger the list
+importer" means, and the two real options have very different operational
+weight — the synthetic list is a 50-row local CSV with zero network
+dependency (safe to re-run casually, including in this phase's own manual
+verification), while the real OFAC SDN list is a multi-second internet
+download of ~19,500 records. Defaulting to the safe, fast, always-available
+option and requiring an explicit opt-in for the heavier one is the simplest
+solution that can't surprise an operator who just calls the endpoint with no
+body. This is also literally the "proper trigger" `docs/PLAN.md`'s Phase 3
+entry said Phase 4 would add, replacing the "run this code by hand"
+instructions there.
+
+## Phase 4: API key auth as plain middleware, not an ASP.NET Core authentication scheme
+
+**Decision:** `ApiKeyAuthMiddleware` is a small, hand-written piece of
+middleware (not an `AuthenticationHandler`/policy scheme) that checks the
+`X-Api-Key` header against configuration for every `/api/v1/*` request, and
+additionally checks a second, distinct `X-Admin-Api-Key` header against a
+separate configured value only for `POST /api/v1/lists/refresh`. Both
+comparisons use `CryptographicOperations.FixedTimeEquals`. A missing/invalid
+`X-Api-Key` is a 401; a missing/invalid `X-Admin-Api-Key` on the refresh
+route (with a valid `X-Api-Key` already present) is a 403.
+
+**Reasoning:** the entire requirement is "two static configured keys, one of
+which gates one extra route" — ASP.NET Core's full authentication/
+authorization/policy machinery (schemes, claims, `[Authorize]` policies) is
+built for a much richer problem (multiple identities, roles, external
+identity providers) than this needs, and would be more code and more
+concepts for no behavioral benefit here. The brief's "a separate, distinct
+admin key required additionally" was read as two independent headers (one
+mandatory everywhere under `/api/v1`, one mandatory in addition only on the
+refresh route) rather than, say, one key that's a superset of the other —
+the simplest literal reading, and it keeps the two concerns (any caller is
+allowed vs. this caller is allowed to trigger an import) fully separable in
+configuration.
+
+## Phase 4: rate limiting — fixed window per API key (or IP), not per route
+
+**Decision:** one global `PartitionedRateLimiter`, partitioned by the
+caller's `X-Api-Key` header value (falling back to remote IP if absent), 30
+requests per rolling 10-second fixed window by default, both configurable
+via the "RateLimiting" section. Applied via ASP.NET Core's built-in
+`Microsoft.AspNetCore.RateLimiting` middleware, no extra package.
+
+**Reasoning:** the brief only asks for rate limiting to exist, not for a
+specific shape; partitioning by API key (rather than one shared global
+counter, or a separate counter per route) means one noisy caller can't
+starve another caller's budget, which is the one property worth getting
+right without over-engineering a per-route policy matrix this project
+doesn't need yet. Confirmed working in this phase's manual verification: the
+31st request inside one 10-second window from the same key received 429:
+`Too Many Requests` (30 prior requests all returned 200).
+
+## Phase 4: validation surfaces as ProblemDetails via a global exception handler, not controller try/catch
+
+**Decision:** Application handlers validate their own input (empty name,
+threshold outside [0,1], unrecognized entity type, non-positive `maxResults`,
+batch too large, non-positive entity id, unrecognized refresh source) and
+throw `ScreeningValidationException` (a field-name -> messages dictionary,
+shaped like ASP.NET Core's own `ValidationProblemDetails`). `SanctionScreen.Api`
+catches it in one place — `UseScreeningExceptionHandling`, wired via
+`app.UseExceptionHandler` — and turns it into a 400
+`ValidationProblemDetails`; anything else becomes a generic 500
+`ProblemDetails` that doesn't leak internals. Controllers have no try/catch
+at all.
+
+**Reasoning:** keeps controllers thin (map HTTP to a command/query and
+dispatch, nothing else, per this phase's brief) while keeping validation
+logic inside Application, where it's testable with plain xUnit against fake
+repositories and never needs a running web host — every validation rule
+above has a corresponding `SanctionScreen.Application.Tests` case asserting
+on `ScreeningValidationException.Errors`. Request-shape problems ASP.NET
+Core's model binding already catches on its own (e.g. a JSON body missing
+the required `name` field entirely) still produce a 400 automatically via
+`[ApiController]`'s built-in `ValidationProblemDetails` behavior — the two
+paths produce slightly different JSON shapes (different `title`), both still
+valid `application/problem+json` 400 responses, which was judged not worth
+unifying further for this phase.
+
+## Phase 4: privacy logging — the Information log stream never carries a full name, the database audit row always does
+
+**Decision:** `SanctionScreen.Application.NameHasher.HashForLogging` returns
+the first 12 hex characters of a name's SHA-256 digest. Controllers log at
+Information level using only that hash plus the name's character length
+(e.g. "Screening completed: name hash 2EF25E018F14 (17 chars), ..."); the
+full name is logged at Debug level only, and separately, every screening
+call's full `QueryName` is still written in full to the `ScreeningAudit`
+database row exactly as Phase 3's schema already provided for.
+
+**Reasoning:** the brief is explicit that full names must not appear in the
+normal (Information-level, JSON-console, log-aggregator-visible) log
+stream — a screened name is sensitive personal data, and a hash still lets
+an operator correlate repeated log lines for the "same" input without the
+log stream itself becoming a de facto copy of every name ever screened. This
+is a genuinely different concern from the `ScreeningAudit` table, which is a
+deliberately access-controlled, purpose-built compliance record (its own
+`QueryName` column's doc comment already says "kept for audit/replay
+purposes") — restricting that row's content to a hash as well would defeat
+its entire purpose. Verified directly in this phase's manual testing: the
+running API's JSON console log never printed a raw screened name at
+Information level across every test call made.
+
+## Phase 4: Swagger UI via Swashbuckle, replacing Microsoft.AspNetCore.OpenApi
+
+**Decision:** `SanctionScreen.Api` now uses `Swashbuckle.AspNetCore` 11.0.1
+for both OpenAPI document generation and the interactive Swagger UI page,
+removing the `Microsoft.AspNetCore.OpenApi` package Phase 1's scaffolding
+had included. A custom `ScreeningExamplesOperationFilter` sets a concrete,
+working JSON example on the two screening endpoints, built from real
+synthetic-list entities (SYN-001, SYN-003).
+
+**Reasoning:** the brief explicitly asks for a working Swagger **UI** with
+example requests, not just an OpenAPI document — `Microsoft.AspNetCore.OpenApi`
+(Microsoft's own package, already present) only generates the JSON document
+and ships no UI at all, so some UI-serving package was always going to be
+needed, and Swashbuckle is the long-established standard choice for that
+role, bundling the generator and the UI together rather than adding a
+second package on top of the first. One consequence worth recording:
+Swashbuckle 11.0.1 pulls in `Microsoft.OpenApi` 3.x, a from-scratch rewrite
+that moved every model type (`OpenApiOperation`, `OpenApiInfo`, ...) out of
+`Microsoft.OpenApi.Models` into the flat `Microsoft.OpenApi` namespace and
+replaced the old `IOpenApiAny`/`OpenApiString`/`OpenApiObject` example types
+with plain `System.Text.Json.Nodes.JsonNode` — both were discovered only by
+attempting the build and reading the resulting compiler errors, since no
+migration guide was consulted; `ScreeningExamplesOperationFilter` is written
+against this newer API.
+
+## Phase 4: configuration placeholders and local secrets
+
+**Decision:** `appsettings.json` ships `ConnectionStrings:SanctionScreen`,
+`ApiKeys:ApiKey`, and `ApiKeys:AdminApiKey` as empty strings with an adjacent
+`_..._Comment` key explaining where the real value comes from (user-secrets
+locally, environment variables — e.g. `ConnectionStrings__SanctionScreen` —
+anywhere else, matching `docker-compose.yml`'s existing env-var naming). For
+this phase's own local manual verification, real values were set via
+`dotnet user-secrets` (`UserSecretsId` added to `SanctionScreen.Api.csproj`),
+never written into any committed file.
+
+**Reasoning:** direct brief requirement ("never hardcoded... document the
+expected config keys"); an empty configured key is also a deliberate
+fail-closed default — `ApiKeyAuthMiddleware` treats an empty configured
+`ApiKey` as a server misconfiguration (500) rather than silently accepting
+every caller, so a developer who forgets to set a real key finds out
+immediately rather than shipping an effectively unauthenticated API.
+
+## Phase 4: known limitation — a very common phonetic key can crowd a high-id entity out of the candidate pool
+
+**Decision:** not fixed this phase; documented here for Phase 5 (or sooner,
+if the developer wants it addressed now) to pick up.
+`usp_GetCandidatesByPhoneticKeys` (Phase 3) returns `TOP (@MaxResults)`
+candidates `ORDER BY e.Id`, and `ScreeningApiOptions.MaxCandidatePoolSize`
+caps that at 200 by default. Found during this phase's live manual
+verification: after using the new `POST /lists/refresh` endpoint to
+re-import the synthetic list (which re-inserts all 50 synthetic entities
+with fresh, high `Id` values, since the real OFAC-SDN list's ~19,568 rows
+were already occupying the lower id range in this shared database), a
+screening call for "Mohamad Alrashidi" — expected to match the newly
+re-imported SYN-001 — instead returned only OFAC noise: the "mohamed"-
+pattern phonetic key alone matched well over 200 OFAC entries, all with
+lower ids than the freshly re-imported SYN-001, so the true best match never
+made it into the scored candidate pool at all. A less common phonetic key
+(SYN-003's "abdrahman"/"alqahtani") did not hit this ceiling and still
+ranked its synthetic entity first with a perfect score, proving the scoring
+and alias logic are correct — this is purely a candidate-pool-selection
+starvation issue, not a matching-algorithm bug.
+
+**Reasoning for not fixing now:** this only manifests when a very large
+list (real OFAC-SDN) and a repeatedly-reimported smaller list coexist in the
+same database and share a common phonetic bucket — exactly the
+"synthetic-list examples are what this project documents and tests against,
+OFAC coexisting is incidental" situation the brief already anticipated.
+Fixing it properly (e.g. capping per-phonetic-key rather than globally,
+ordering candidates by some relevance signal instead of `Id`, or simply
+raising `MaxCandidatePoolSize`) is a real design question with performance
+trade-offs that belongs with Phase 5's benchmarking work, not a one-line
+patch squeezed into this phase's close. Flagged explicitly in the final
+report for this phase rather than left for someone to rediscover by surprise.

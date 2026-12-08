@@ -31,7 +31,25 @@ purpose-built for Arabic names.
   spins up its own disposable SQL Server via Testcontainers and proves the
   synthetic-list path; see `docs/DECISIONS.md` for the OFAC live-feed
   numbers and why that part of the proof is manual rather than in CI.
-- **Phases 4–5 — Application+API, Demo/integration/perf: not started.**
+- **Phase 4 — Application + API: done.** Lightweight hand-rolled CQRS
+  (`SanctionScreen.Application`: commands/queries, handlers, a reflection-based
+  dispatcher, repository ports — zero NuGet packages) and a full ASP.NET Core
+  Web API (`SanctionScreen.Api`: controllers, API-key auth + admin key,
+  built-in rate limiting, ProblemDetails validation, privacy-safe JSON
+  logging, Swagger UI with working synthetic-list examples) now implement
+  every route in the brief. Verified against the live `docker compose`
+  SQL Server container (both the 50-row synthetic list and the full
+  19,568-entity real OFAC-SDN list loaded side by side): a real Arabic
+  transliteration match (عبدالرحمن القحطاني / "Abdurrahman Al Qahtani",
+  score 1.0, full per-token explanation), batch screening, entity-by-id
+  lookup with aliases, list status, the admin list-refresh trigger, the
+  health check, 401/403 auth enforcement, 400 validation errors, and 429
+  rate limiting all confirmed working by hand; `SanctionScreen.Application.Tests`
+  adds 28 handler-level unit tests against fake repositories (122 + 19 + 28
+  = 169 tests, all green). See `docs/DECISIONS.md` for the design decisions
+  this phase made, including one known candidate-pool limitation flagged for
+  Phase 5.
+- **Phase 5 — Demo/integration/perf: not started.**
 
 ### Why phases 3–5 were paused, and why that's now resolved
 
@@ -136,16 +154,16 @@ SanctionScreen/
 ├── src/
 │   ├── SanctionScreen.Domain/          # Entities, value objects, zero dependencies
 │   ├── SanctionScreen.Matching/        # Pure matching engine — no I/O, no DB, no web
-│   ├── SanctionScreen.Application/     # Commands, queries, handlers, interfaces, DTOs (stub — Phase 4)
+│   ├── SanctionScreen.Application/     # Commands, queries, handlers, interfaces, DTOs — zero NuGet packages
 │   ├── SanctionScreen.Infrastructure/  # Dapper repositories, migration runner, synthetic + OFAC importers
-│   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger (stub — Phase 4)
+│   └── SanctionScreen.Api/             # Controllers, auth, rate limiting, Swagger UI
 ├── tests/
 │   ├── SanctionScreen.Matching.Tests/          # xUnit — Phase 2, 122 tests
 │   ├── SanctionScreen.Infrastructure.Tests/    # xUnit — Phase 3: Testcontainers import/schema tests + OFAC CSV parsing tests
-│   ├── SanctionScreen.Application.Tests/       # stub — Phase 4
-│   └── SanctionScreen.Api.IntegrationTests/    # stub — Phase 4/5
+│   ├── SanctionScreen.Application.Tests/       # xUnit — Phase 4, 28 tests (handlers against fake repositories)
+│   └── SanctionScreen.Api.IntegrationTests/    # stub — Phase 5
 ├── benchmarks/SanctionScreen.Benchmarks/   # stub this run (BenchmarkDotNet, wired up later)
-├── database/migrations/                # 001_create_schema.sql, 002_create_staging_tables.sql, 003_create_types_and_procedures.sql
+├── database/migrations/                # 001_create_schema.sql, 002_create_staging_tables.sql, 003_create_types_and_procedures.sql, 004_create_phase4_procedures.sql
 ├── data/sample/synthetic-list.csv      # 50 fictional entities, applied by SyntheticCsvListSource
 ├── docs/                                # this plan, decisions log, package log
 ├── .github/workflows/ci.yml            # restore, build, test on push/PR
