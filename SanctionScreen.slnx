@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/SanctionScreen.Benchmarks/SanctionScreen.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/SanctionScreen.Api/SanctionScreen.Api.csproj" />
+    <Project Path="src/SanctionScreen.Application/SanctionScreen.Application.csproj" />
+    <Project Path="src/SanctionScreen.Domain/SanctionScreen.Domain.csproj" />
+    <Project Path="src/SanctionScreen.Infrastructure/SanctionScreen.Infrastructure.csproj" />
+    <Project Path="src/SanctionScreen.Matching/SanctionScreen.Matching.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SanctionScreen.Api.IntegrationTests/SanctionScreen.Api.IntegrationTests.csproj" />
+    <Project Path="tests/SanctionScreen.Application.Tests/SanctionScreen.Application.Tests.csproj" />
+    <Project Path="tests/SanctionScreen.Matching.Tests/SanctionScreen.Matching.Tests.csproj" />
+  </Folder>
+</Solution>

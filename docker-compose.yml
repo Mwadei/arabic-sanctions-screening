@@ -1,0 +1,47 @@
+# Local development stack for SanctionScreen: the API plus a SQL Server 2022
+# container. Not run as part of this repository's current state — this
+# machine does not have Docker installed yet (see docs/PLAN.md and
+# docs/DECISIONS.md for why phases 3-5 are paused). Once Docker is available,
+# bring the stack up with:
+#
+#   docker compose up --build
+#
+# The API will be reachable on http://localhost:8080 and SQL Server on
+# localhost:1433 (sa / the password below — change it for anything beyond a
+# local sandbox, and never commit a real password here).
+
+services:
+  sql-server:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sanctionscreen-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "DevOnly_Pa55word!"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sanctionscreen-sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/SanctionScreen.Api/Dockerfile
+    container_name: sanctionscreen-api
+    depends_on:
+      sql-server:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__SanctionScreen: "Server=sql-server;Database=SanctionScreen;User Id=sa;Password=DevOnly_Pa55word!;TrustServerCertificate=True;"
+    ports:
+      - "8080:8080"
+
+volumes:
+  sanctionscreen-sql-data:
