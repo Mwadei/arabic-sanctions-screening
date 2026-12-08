@@ -615,6 +615,23 @@ matching-engine CPU time in the results — see `docs/benchmark-results.md`
 for that comparison and what it means for where a real optimization effort
 would need to focus.
 
+## Phase 7: Dockerfile COPY fixed to reference SanctionScreen.slnx, not a nonexistent .sln
+
+**Decision:** `src/SanctionScreen.Api/Dockerfile`'s build stage now does
+`COPY SanctionScreen.slnx ./` instead of `COPY SanctionScreen.sln ./`.
+
+**Reasoning:** the repository has only ever had `SanctionScreen.slnx` (the
+newer, XML-free solution format) — no `.sln` file exists anywhere in this
+project's history, so the old `COPY SanctionScreen.sln ./` line failed `docker
+compose up --build` at that exact step on a clean clone (Docker's `COPY` fails
+the build if the source path doesn't exist). This was flagged during Phase 6's
+documentation review but left unfixed pending Phase 7, which is where it's
+addressed. Note the copied solution file is not actually read by anything in
+the Dockerfile (`dotnet restore`/`dotnet publish` both target the API
+`.csproj` directly) — it's copied only so the build context matches what a
+developer opening this repo would expect to see; copying the real `.slnx`
+file keeps that expectation accurate instead of just deleting the line.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

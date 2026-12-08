@@ -1,12 +1,10 @@
-# Multi-stage build for SanctionScreen.Api. Not built or run as part of this
-# repository's current state (no Docker on this development machine yet) —
-# kept here so the compose stack in docker-compose.yml is ready to use once
-# Docker is available. See docs/PLAN.md.
+# Multi-stage build for SanctionScreen.Api. Built and run via
+# `docker compose up --build` (see docker-compose.yml and docs/PLAN.md).
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY SanctionScreen.sln ./
+COPY SanctionScreen.slnx ./
 COPY src/SanctionScreen.Domain/SanctionScreen.Domain.csproj src/SanctionScreen.Domain/
 COPY src/SanctionScreen.Matching/SanctionScreen.Matching.csproj src/SanctionScreen.Matching/
 COPY src/SanctionScreen.Application/SanctionScreen.Application.csproj src/SanctionScreen.Application/
