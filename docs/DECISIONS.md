@@ -632,6 +632,38 @@ the Dockerfile (`dotnet restore`/`dotnet publish` both target the API
 developer opening this repo would expect to see; copying the real `.slnx`
 file keeps that expectation accurate instead of just deleting the line.
 
+## Phase 7: default demo API keys committed directly in docker-compose.yml
+
+**Decision:** `docker-compose.yml`'s `api` service now sets
+`ApiKeys__ApiKey=demo-api-key-synthetic-data-only` and
+`ApiKeys__AdminApiKey=demo-admin-key-synthetic-data-only` directly, rather
+than leaving both unset (which Phase 4's "fail-closed" design turns into every
+`/api/v1/*` request returning 500 "server misconfiguration").
+
+**Reasoning:** this project is a public portfolio/demo repository with only
+synthetic data behind it by default (the real OFAC-SDN list is an opt-in,
+explicit `POST /api/v1/lists/refresh?source=ofac` call, never loaded
+automatically) — there is no production deployment, customer data, or real
+credential anywhere near these keys, so the usual "never commit a secret"
+rule doesn't actually apply to them the way it would for, say, the OFAC feed
+URL or a real connection-string password (both already handled correctly:
+`ConnectionStrings__SanctionScreen`'s password is itself just a committed
+local-sandbox-only SQL Server password, consistent with the project's
+existing practice). Requiring a manual edit before the very first
+`docker compose up --build` (as Phase 6's README instructed, and as
+Phase 4's own decision log anticipated) directly contradicts this phase's
+"zero manual steps" requirement and is also the kind of instruction most
+likely to go stale or be skipped by someone just trying the project out.
+Anyone taking this to production is expected to replace every value in
+`docker-compose.yml` (the SQL password included) with real secrets delivered
+through their own deployment's secret management — exactly as the comment at
+the top of `docker-compose.yml` now says. `src/SanctionScreen.Api/appsettings.json`
+is unchanged (still ships empty `ApiKeys` values with the existing comment) —
+this decision only affects the Docker Compose path, which is the one that
+previously had no working default at all. `README.md`'s Quick Start and all
+of its `curl` examples now use these same default values so they can be
+copy-pasted and actually work without edits.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

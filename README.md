@@ -165,18 +165,8 @@ pipeline exists to recognize as one name.
 
 ### With Docker (recommended)
 
-`docker-compose.yml` brings up SQL Server 2022 and the API together. Because
-a real API key is never committed to the repository (see
-`src/SanctionScreen.Api/appsettings.json`'s own comment on this), add your own
-before the first run — open `docker-compose.yml` and add two lines to the
-`api` service's `environment:` block:
-
-```yaml
-ApiKeys__ApiKey: "local-dev-key"
-ApiKeys__AdminApiKey: "local-dev-admin-key"
-```
-
-Then bring up the stack:
+`docker-compose.yml` brings up SQL Server 2022 and the API together, with no
+manual setup required:
 
 ```bash
 docker compose up --build
@@ -185,8 +175,13 @@ docker compose up --build
 The API listens on `http://localhost:8080` (Swagger UI at `/swagger`, the
 demo page at `/`, health check at `/health`). Database migrations apply
 automatically on startup; the sample list does not load itself — seed it once
-with the refresh endpoint (see the API reference below), using the keys you
-just set.
+with the refresh endpoint (see the API reference below).
+
+`docker-compose.yml` ships with working default API keys
+(`demo-api-key-synthetic-data-only` / `demo-admin-key-synthetic-data-only`) so
+the stack is authenticatable out of the box — these are synthetic-data demo
+defaults, not production secrets (see `docs/DECISIONS.md`). Change them in
+`docker-compose.yml` for anything beyond a local sandbox/demo.
 
 ### Without Docker
 
@@ -198,8 +193,8 @@ ever lands in a committed file:
 ```bash
 cd src/SanctionScreen.Api
 dotnet user-secrets set "ConnectionStrings:SanctionScreen" "Server=localhost,1433;Database=SanctionScreen;User Id=sa;Password=<your-password>;TrustServerCertificate=True;"
-dotnet user-secrets set "ApiKeys:ApiKey" "local-dev-key"
-dotnet user-secrets set "ApiKeys:AdminApiKey" "local-dev-admin-key"
+dotnet user-secrets set "ApiKeys:ApiKey" "demo-api-key-synthetic-data-only"
+dotnet user-secrets set "ApiKeys:AdminApiKey" "demo-admin-key-synthetic-data-only"
 dotnet run
 ```
 
@@ -219,7 +214,7 @@ by the controllers, abridged where noted.
 ```bash
 curl -X POST http://localhost:8080/api/v1/screening/name \
   -H "Content-Type: application/json" \
-  -H "X-Api-Key: local-dev-key" \
+  -H "X-Api-Key: demo-api-key-synthetic-data-only" \
   -d '{ "name": "Mohamad Al Rashidi", "threshold": 0.85, "maxResults": 10 }'
 ```
 
@@ -255,7 +250,7 @@ real.)
 ```bash
 curl -X POST http://localhost:8080/api/v1/screening/batch \
   -H "Content-Type: application/json" \
-  -H "X-Api-Key: local-dev-key" \
+  -H "X-Api-Key: demo-api-key-synthetic-data-only" \
   -d '{ "names": ["Mohamad Al Rashidi", "Abdul Rahman Al-Qahtani"], "threshold": 0.85 }'
 ```
 
@@ -266,7 +261,7 @@ per input name, in order.
 
 ```bash
 curl http://localhost:8080/api/v1/entities/3 \
-  -H "X-Api-Key: local-dev-key"
+  -H "X-Api-Key: demo-api-key-synthetic-data-only"
 ```
 
 ```json
@@ -300,7 +295,7 @@ the attribute values are the real SYN-003 row from the synthetic list.)
 
 ```bash
 curl http://localhost:8080/api/v1/lists/status \
-  -H "X-Api-Key: local-dev-key"
+  -H "X-Api-Key: demo-api-key-synthetic-data-only"
 ```
 
 ```json
@@ -319,8 +314,8 @@ curl http://localhost:8080/api/v1/lists/status \
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/lists/refresh?source=synthetic" \
-  -H "X-Api-Key: local-dev-key" \
-  -H "X-Admin-Api-Key: local-dev-admin-key"
+  -H "X-Api-Key: demo-api-key-synthetic-data-only" \
+  -H "X-Admin-Api-Key: demo-admin-key-synthetic-data-only"
 ```
 
 ```json

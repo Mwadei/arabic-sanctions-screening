@@ -1,14 +1,14 @@
 # Local development stack for SanctionScreen: the API plus a SQL Server 2022
-# container. Not run as part of this repository's current state — this
-# machine does not have Docker installed yet (see docs/PLAN.md and
-# docs/DECISIONS.md for why phases 3-5 are paused). Once Docker is available,
-# bring the stack up with:
+# container. Bring the whole stack up with:
 #
 #   docker compose up --build
 #
-# The API will be reachable on http://localhost:8080 and SQL Server on
-# localhost:1433 (sa / the password below — change it for anything beyond a
-# local sandbox, and never commit a real password here).
+# The API will be reachable on http://localhost:8080 (Swagger UI at
+# http://localhost:8080/swagger, the demo page at http://localhost:8080/) and
+# SQL Server on localhost:1433 (sa / the password below). The API key values
+# below are synthetic-data demo defaults, not production secrets — see
+# docs/DECISIONS.md for why it's safe to commit them here. Change every value
+# in this file for anything beyond a local sandbox/demo.
 
 services:
   sql-server:
@@ -40,6 +40,8 @@ services:
       ASPNETCORE_ENVIRONMENT: "Development"
       ASPNETCORE_URLS: "http://+:8080"
       ConnectionStrings__SanctionScreen: "Server=sql-server;Database=SanctionScreen;User Id=sa;Password=DevOnly_Pa55word!;TrustServerCertificate=True;"
+      ApiKeys__ApiKey: "demo-api-key-synthetic-data-only"
+      ApiKeys__AdminApiKey: "demo-admin-key-synthetic-data-only"
     ports:
       - "8080:8080"
 
