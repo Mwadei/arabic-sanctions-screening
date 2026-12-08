@@ -10,10 +10,15 @@ purpose-built for Arabic names.
 
 ## Status
 
-- **Phase 1 — Scaffolding: in progress**
-- **Phase 2 — Matching engine: planned for this run**
+- **Phase 1 — Scaffolding: done.** Full solution skeleton built, all
+  projects build cleanly on `net10.0`.
+- **Phase 2 — Matching engine: done.** Normalization, transliteration,
+  phonetic key, hand-written Jaro-Winkler, token alignment, scoring, and
+  explanation are implemented in `SanctionScreen.Matching`, with every
+  mandatory Arabic test case passing in `SanctionScreen.Matching.Tests`
+  (122 tests, all green).
 - **Phases 3–5 — Database/import, Application+API, Demo/integration/perf:
-  paused after Phase 2 completes.**
+  paused, pending a decision about installing Docker (see below).**
 
 ### Why phases 3–5 are paused
 
