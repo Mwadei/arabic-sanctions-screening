@@ -82,6 +82,21 @@ purpose-built for Arabic names.
   `docs/DECISIONS.md` for this phase's design decisions, including the
   demo page's API-key handling and the two distinct 400-shape finding from
   the integration tests.
+- **Phase 6 — Documentation: done.** `README.md` rewritten in full (problem
+  statement, architecture diagram, matching pipeline summary with a real
+  worked example, quick start for both Docker and local SQL Server, real
+  `curl` examples for all six routes using actual synthetic-list entities
+  and the real DTO shapes, the real 185-test breakdown, the real benchmark
+  numbers, and an honest limitations/roadmap section), `README.ar.md` (a
+  shorter Arabic-language summary linking back to the English README),
+  `docs/matching-algorithm.md` (a full engineering walkthrough of every
+  pipeline stage plus three worked examples with scores and explanations
+  produced by actually running `NameMatchEngine.Match` against the compiled
+  library, not hand-estimated), and `docs/linkedin-post.md` (an English and
+  an Arabic draft post, written in first person, covering the vowel-fuzzing
+  Jaro-Winkler decision and the Phase 5 candidate-pool-starvation bug and
+  fix). `dotnet build` re-confirmed clean (0 warnings/0 errors) after this
+  phase; no source, test, or database file was touched.
 
 ### Why phases 3–5 were paused, and why that's now resolved
 
@@ -169,7 +184,8 @@ Full `README.md`, `README.ar.md` (Arabic summary), `docs/matching-algorithm.md`,
 an architecture diagram, and a `docs/linkedin-post.md` draft.
 
 **Done when:** someone who has never heard of sanctions screening can read the
-README and understand what the project does and why it matters.
+README and understand what the project does and why it matters. **Done** —
+see the Phase 6 entry in Status above.
 
 ### Phase 7 — Review + delivery
 
@@ -201,7 +217,7 @@ SanctionScreen/
 ├── .github/workflows/ci.yml            # restore, build, test on push/PR
 ├── docker-compose.yml                  # API + SQL Server 2022 container — tested against this phase
 ├── .gitignore / .editorconfig / LICENSE (MIT)
-└── README.md                           # placeholder this run
+└── README.md                           # full README — Phase 6
 ```
 
 Target framework: `net10.0` across all projects (see `docs/DECISIONS.md`).

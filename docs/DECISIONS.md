@@ -928,3 +928,53 @@ raising `MaxCandidatePoolSize`) is a real design question with performance
 trade-offs that belongs with Phase 5's benchmarking work, not a one-line
 patch squeezed into this phase's close. Flagged explicitly in the final
 report for this phase rather than left for someone to rediscover by surprise.
+
+## Phase 6: all illustrative numbers in the README/docs are either exact or clearly flagged as illustrative
+
+**Decision:** every count that can be verified from a committed file is
+exact, not estimated — the 185-test breakdown and the benchmark numbers are
+copied straight from `docs/PLAN.md`/`docs/benchmark-results.md` (and
+cross-checked by counting `[Fact]`/`[Theory]`+`[InlineData]` attributes
+directly in each test project during this phase), and the synthetic-list
+import-summary example in the README (`entityCount: 50`, `aliasCount: 68`,
+`tokenCount: 356`) was computed by actually running
+`NormalizedNameBuilder.Build` against every primary name and alias in
+`data/sample/synthetic-list.csv` (50 entities + 68 aliases = 118 names
+tokenized, 356 total `NameToken` rows), not estimated. Anything that can only
+be known by actually running a live import against a real database —
+specifically, entity/alias/import-run **id** values, which SQL Server
+assigns via identity columns at import time — is left as a plausible
+placeholder and explicitly flagged in the surrounding text as illustrative
+("ids are assigned at import time and will differ on your own database").
+
+**Reasoning:** the brief for this phase was explicit that every number and
+claim must come from the real files, not be invented — most figures already
+exist in committed docs or are directly computable from committed data
+without needing a live database, so there was no reason to guess at them.
+The one category that genuinely cannot be known without a live database run
+(identity-column ids) is the one category called out as illustrative, rather
+than either guessing a specific number or blocking documentation on spinning
+up a database that this phase was told not to touch.
+
+## Phase 6: Quick start documents a required manual edit to `docker-compose.yml`'s `environment:` block
+
+**Decision:** the README's Docker quick start tells the reader to add
+`ApiKeys__ApiKey`/`ApiKeys__AdminApiKey` lines to the `api` service's
+`environment:` block in `docker-compose.yml` themselves before running
+`docker compose up --build`, rather than presenting the command as needing
+no setup at all.
+
+**Reasoning:** `docker-compose.yml` as committed only sets
+`ConnectionStrings__SanctionScreen` for the `api` service — it does not set
+either `ApiKeys` value, and `ApiKeyAuthMiddleware` fails every `/api/v1/*`
+request closed (500, "server misconfiguration") when no key is configured,
+by design (see this file's Phase 4 "configuration placeholders" entry). That
+is the correct behavior for never committing a real key, but it does mean
+the Docker path cannot actually be a single zero-configuration command as
+written today — documenting the one manual step honestly, instead of writing
+instructions that would visibly fail the moment someone tried them, was
+judged more valuable than a cleaner-looking but inaccurate quick start. This
+phase did not edit `docker-compose.yml` itself (explicitly out of scope —
+documentation only); see this phase's final report for a related Dockerfile
+issue the next phase (or the developer) should look at before relying on
+`docker compose up --build` end to end.
