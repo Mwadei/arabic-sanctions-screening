@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using SanctionScreen.Api.Auth;
 using SanctionScreen.Api.Composition;
@@ -92,6 +93,14 @@ app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", 
 
 app.UseHttpsRedirection();
 
+// Serves wwwroot/ (the static demo page) — UseDefaultFiles so "/" resolves
+// to index.html. Placed ahead of the API-key middleware (which only ever
+// inspects "/api/v1/*" paths anyway, so ordering here is about clarity, not
+// correctness): the demo page itself, its script, and its stylesheet must be
+// reachable with no API key at all, the same way Swagger UI already is.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseRateLimiter();
 
 app.UseMiddleware<ApiKeyAuthMiddleware>();
@@ -101,4 +110,29 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 
+// Development-only, same-origin convenience for wwwroot's static demo page:
+// hands it the server's own configured API key so a developer can open the
+// page and run a real screening call with zero manual setup (no config file
+// to hand-edit, no key to copy out of user-secrets). Deliberately NOT under
+// "/api/v1" (so ApiKeyAuthMiddleware never touches it) and deliberately
+// gated to Development so this convenience can never ship in a
+// production-configured deployment — see docs/DECISIONS.md for the full
+// reasoning and why this is an accepted trade-off for a demo page, not a
+// security boundary.
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/demo/config", (IOptions<ApiKeyOptions> apiKeyOptions) =>
+        Results.Json(new { apiKey = apiKeyOptions.Value.ApiKey }));
+}
+
 app.Run();
+
+/// <summary>
+/// Exposes the compiler-generated top-level-statement <c>Program</c> class as
+/// <c>public partial</c> so <c>SanctionScreen.Api.IntegrationTests</c> can use
+/// <c>WebApplicationFactory&lt;Program&gt;</c> from a different assembly —
+/// otherwise the generated class is internal and invisible outside this one.
+/// </summary>
+public partial class Program
+{
+}

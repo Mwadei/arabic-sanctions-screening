@@ -478,6 +478,37 @@ which asserts both halves: a single swamped key still starves (sanity check
 on the test's own setup) and the same target surfaces once its second, rare
 key is requested alongside it.
 
+## Phase 5: demo page API key — a Development-only same-origin config endpoint, with a manual-override fallback
+
+**Decision:** `src/SanctionScreen.Api/wwwroot/` is a plain HTML/CSS/JS demo
+page (no framework, no build step) served by ASP.NET Core's own static-file
+middleware (`UseDefaultFiles` + `UseStaticFiles`, both already part of the
+`Microsoft.NET.Sdk.Web` shared framework — no new package). It calls
+`POST /api/v1/screening/name` directly. To supply the required `X-Api-Key`
+header without hardcoding a real key into a committed file, the page first
+calls a new `GET /demo/config` endpoint — mapped directly in `Program.cs`,
+deliberately outside `/api/v1` so `ApiKeyAuthMiddleware` never touches it, and
+deliberately gated behind `app.Environment.IsDevelopment()` so it can never
+exist in a production-configured deployment — which hands back the server's
+own configured `ApiKeys:ApiKey` value. If that call fails (any environment
+other than Development), a "Use a different API key…" link on the page
+reveals a plain text box so a key can be pasted in by hand instead.
+
+**Reasoning:** the brief explicitly frames this as "a simple client-side
+config or a same-origin dev convenience... document whatever approach you
+pick... this is a demo page, not a security boundary," and explicitly rules
+out needing a real security model here. A same-origin, dev-only endpoint
+means the page works with zero manual setup for anyone running the API
+locally via `dotnet run` (the normal local workflow, which defaults to
+Development) — no config file to hand-edit, no key to copy out of
+user-secrets by hand. Gating it to Development specifically (rather than
+"just don't deploy this publicly") keeps the trade-off honest and bounded:
+the endpoint structurally cannot leak a key in any environment configured as
+Production, which is the one property worth actually enforcing in code
+rather than only in a comment. The manual-override box is a cheap fallback
+for the one real gap this leaves — anyone who points the page at a
+non-Development deployment still needs a way in.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in

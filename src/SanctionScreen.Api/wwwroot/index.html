@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SanctionScreen — Name Screening Demo</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">SS</span>
+        <div class="brand-text">
+          <strong>SanctionScreen</strong>
+          <span>Arabic-aware sanctions name screening</span>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span id="apiStatusDot" class="status-dot status-unknown" title="API connection status"></span>
+        <span id="apiStatusLabel">Checking API…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="card search-card">
+      <h1 class="card-title">Screen a name</h1>
+      <p class="card-subtitle">
+        Enter a name in Arabic or any Latin transliteration. The engine
+        normalizes, transliterates, and fuzzy-matches it against every entity
+        on the configured sanctions list.
+      </p>
+
+      <div class="examples">
+        <span class="examples-label">Try:</span>
+        <button type="button" class="chip" data-example="Mohamad Al Rashidi">Mohamad Al Rashidi</button>
+        <button type="button" class="chip" data-example="عبدالرحمن القحطاني">عبدالرحمن القحطاني</button>
+        <button type="button" class="chip" data-example="Abdel Rahman Alqahtani">Abdel Rahman Alqahtani</button>
+      </div>
+
+      <label class="field-label" for="nameInput">Name</label>
+      <input
+        id="nameInput"
+        type="text"
+        dir="auto"
+        lang="ar"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="e.g. Mohamad Al Rashidi  /  محمد الرشيدي"
+        class="name-input"
+      />
+
+      <div class="controls-row">
+        <div class="control">
+          <label class="field-label" for="thresholdSlider">
+            Match threshold <span id="thresholdValue" class="field-label-value">0.85</span>
+          </label>
+          <input id="thresholdSlider" type="range" min="0" max="1" step="0.01" value="0.85" />
+        </div>
+
+        <div class="control control-narrow">
+          <label class="field-label" for="entityTypeSelect">Entity type</label>
+          <select id="entityTypeSelect">
+            <option value="">Any</option>
+            <option value="Person">Person</option>
+            <option value="Company">Company</option>
+            <option value="Vessel">Vessel</option>
+            <option value="Aircraft">Aircraft</option>
+          </select>
+        </div>
+
+        <div class="control control-narrow">
+          <label class="field-label" for="maxResultsInput">Max results</label>
+          <input id="maxResultsInput" type="number" min="1" max="100" value="10" />
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <button id="screenBtn" type="button" class="btn-primary">
+          <span class="btn-label">Screen</span>
+          <span class="btn-spinner" hidden></span>
+        </button>
+        <a id="apiKeyToggle" href="#" class="link-muted">Use a different API key…</a>
+      </div>
+
+      <div id="apiKeyPanel" class="api-key-panel" hidden>
+        <label class="field-label" for="apiKeyInput">X-Api-Key</label>
+        <input id="apiKeyInput" type="text" autocomplete="off" placeholder="paste an API key to override the auto-detected one" />
+      </div>
+    </section>
+
+    <section id="messageBanner" class="banner" hidden></section>
+
+    <section id="resultsCard" class="card results-card" hidden>
+      <div class="results-header">
+        <h2 class="card-title" id="resultsTitle">Results</h2>
+        <span id="resultsMeta" class="results-meta"></span>
+      </div>
+
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th class="col-rank">#</th>
+            <th>Matched name</th>
+            <th>Source</th>
+            <th>Type</th>
+            <th class="col-score">Score</th>
+            <th class="col-expand"></th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    Demo page — calls <code>POST /api/v1/screening/name</code> on this same origin. Not a security boundary.
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
