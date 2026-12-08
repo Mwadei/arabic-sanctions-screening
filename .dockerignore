@@ -1,0 +1,18 @@
+# Keeps the Docker build context small and, more importantly, stops a
+# locally-built bin/obj directory (which embeds host-machine-specific,
+# Windows-only paths in its NuGet asset cache) from ever being copied into
+# the Linux build image by the Dockerfile's `COPY src/ src/` step — that
+# exact collision breaks `dotnet publish` inside the container with a
+# confusing "fallback package folder" error if the repo was ever built
+# locally with `dotnet build`/`dotnet test` before running
+# `docker compose up --build`.
+
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/BenchmarkDotNet.Artifacts/
+.git/
+.github/
+docs/
+*.md

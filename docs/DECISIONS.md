@@ -689,6 +689,32 @@ which copies the repo into its own layout)" — that override was simply never
 wired up in `docker-compose.yml`, which this phase now does. No C# code
 changed; this is entirely a Docker/Compose-layer fix.
 
+## Phase 7: added a .dockerignore
+
+**Decision:** added `.dockerignore` at the repository root, excluding
+`bin/`/`obj/`/`.vs/`/`.vscode/`/`BenchmarkDotNet.Artifacts/` everywhere, plus
+`.git/`, `.github/`, `docs/`, and root-level `.md` files (none of which the
+Dockerfile's `COPY` instructions ever reference).
+
+**Reasoning:** found during this phase's fresh-clone verification: with no
+`.dockerignore`, running `dotnet build`/`dotnet test` locally in the exact
+same working copy before running `docker compose up --build` (an entirely
+realistic sequence — a developer trying the project locally first, or a CI
+job that does both) leaves a host-built `obj/` directory sitting in `src/`,
+and the Dockerfile's `COPY src/ src/` step (which runs *after* its own
+`dotnet restore` inside the container) then overwrites that fresh,
+Linux-correct restore output with the host's Windows-built `obj/` files —
+which embed a Windows-only NuGet fallback-folder path. The next step,
+`dotnet publish --no-restore`, then fails inside the container with
+`NuGet.Packaging.Core.PackagingException: Unable to find fallback package
+folder 'C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages'`
+— a confusing error with no obvious connection to its real cause unless you
+already know to suspect a stray `obj/` directory. A `.dockerignore` excluding
+`bin/`/`obj/` makes `docker compose up --build` robust regardless of what
+else has already been built on the host, which is the property worth having
+even though a truly fresh `git clone` (with nothing built in it yet) would
+not itself have reproduced this exact failure.
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in
