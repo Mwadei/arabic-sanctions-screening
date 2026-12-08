@@ -1,0 +1,51 @@
+SourceId,EntityType,PrimaryName,Aliases,AliasTypes,Programs,Remarks,ListedDate,UpdatedDate,DateOfBirth,Nationality,PlaceOfBirth
+SYN-001,Person,محمد الرشيدي,Mohammed Al-Rashidi;Muhammad Al-Rashidi;Mohamed Al-Rashidi;Mohammad Al Rashidi,aka;aka;aka;aka,SYN-SANCTIONS-A,Fictional test record for the Arabic transliteration demo (primary name in Arabic script).,2024-01-10,2024-06-01,1978-04-02,Fictiland,Fictional City One
+SYN-002,Person,Khaled Ibrahim Nasser,Khalid Ibrahim Nasser;Khaled Ebrahim Nasser,aka;aka,SYN-SANCTIONS-A,Fictional test record.,2024-01-11,2024-06-01,,,
+SYN-003,Person,عبدالرحمن القحطاني,Abdul Rahman Al-Qahtani;Abdel Rahman Al-Qahtani;Abdurrahman Alqahtani;Abd al-Rahman Al Qahtani,aka;aka;aka;aka,SYN-TERROR-B,Fictional test record for abd-compound canonicalization (primary name in Arabic script).,2024-01-12,2024-06-02,1965-11-20,Fictiland,Fictional City Two
+SYN-004,Person,Hussein Abu Zaid,Husain Abu Zayd;Hossein Abou Zeid,aka;aka,SYN-TERROR-B,Fictional test record.,2024-01-13,2024-06-02,,,
+SYN-005,Person,فاطمة بنت سعيد الحربي,Fatima Bint Saeed Al-Harbi;Fatema bint Said Al-Harbi;Fatima bint Saed Alharbi,aka;aka;aka,SYN-SANCTIONS-A,Fictional test record (primary name in Arabic script).,2024-01-14,2024-06-03,1990-02-18,Fictiland,Fictional City Three
+SYN-006,Person,Yousef Abdulaziz Al-Mutairi,Yusuf Abdul Aziz Almutairi;Youssef Abd al-Aziz Al Mutairi,aka;aka,SYN-PROLIFERATION-C,Fictional test record.,2024-01-15,2024-06-03,,,
+SYN-007,Person,عمر بن خليفة الثاني,Omar Bin Khalifa Al-Thani;Umar ibn Khalifa Althani;Omar bin Khalifah Al Thani,aka;aka;aka,SYN-REGIONAL-D,Fictional test record (primary name in Arabic script).,2024-01-16,2024-06-04,1958-09-09,Fictiland,Fictional City Four
+SYN-008,Person,Layla Abdullah Al-Sabah,Laila Abdallah Alsabah;Leila Abd Allah Al Sabah,aka;aka,SYN-REGIONAL-D,Fictional test record.,2024-01-17,2024-06-04,,,
+SYN-009,Person,Tariq Mahmoud Shaheen,Tarek Mahmud Shahin;Tariq Mahmoud Chahine,aka;aka,SYN-FINANCE-E,Fictional test record.,2024-01-18,2024-06-05,1983-12-01,Fictiland,Fictional City Five
+SYN-010,Person,سمير عبدالكريم حداد,Samir Abdel Karim Haddad;Sameer Abdul Kareem Haddad;Samir Abd al-Karim Hadad,aka;aka;aka,SYN-FINANCE-E,Fictional test record (primary name in Arabic script).,2024-01-19,2024-06-05,,,
+SYN-011,Person,Nabil Abu Bakr Al-Masri,Nabeel Abou Bakr Elmasry,aka,SYN-SANCTIONS-A,Fictional test record.,2024-01-20,2024-06-06,1972-06-27,Fictiland,Fictional City One
+SYN-012,Person,Rania Khalil Mansour,Raniah Khaleel Mansur,aka,SYN-SANCTIONS-A,Fictional test record.,2024-01-21,2024-06-06,,,
+SYN-013,Person,Ziad Younis Al-Amin,Ziyad Yunis Alamin,aka,SYN-TERROR-B,Fictional test record.,2024-01-22,2024-06-07,1988-03-15,Fictiland,Fictional City Two
+SYN-014,Person,Huda Ismail Al-Zahrani,Hoda Ismaeel Alzahrani,aka,SYN-TERROR-B,Fictional test record.,2024-01-23,2024-06-07,,,
+SYN-015,Person,كريم عبدالناصر,Karim Abdul Nasser;Kareem Abd al-Nasser;Karim Abdennasser,aka;aka;aka,SYN-PROLIFERATION-C,Fictional test record (primary name in Arabic script).,2024-01-24,2024-06-08,1969-10-05,Fictiland,Fictional City Three
+SYN-016,Person,Adel Fouad Al-Rifai,Adil Fuad Alrifai,aka,SYN-PROLIFERATION-C,Fictional test record.,2024-01-25,2024-06-08,1975-03-12,Fictiland,Fictional City One
+SYN-017,Person,Salma Idris Barakat,Salma Idriss Barakat,aka,SYN-REGIONAL-D,Fictional test record.,2024-01-26,2024-06-09,1982-07-04,Fictiland,Fictional City Four
+SYN-018,Person,Jamal Eddine Al-Fahad,Jamaleddine Alfahad;Gamal Eldin Al Fahad,aka;aka,SYN-REGIONAL-D,Fictional test record.,2024-01-27,2024-06-09,,,
+SYN-019,Person,Widad Nasrallah Haidar,Widad Nasr Allah Haydar,aka,SYN-FINANCE-E,Fictional test record.,2024-01-28,2024-06-10,,,
+SYN-020,Person,Bassam Khoury Antoun,Bassam Khouri Anton,aka,SYN-FINANCE-E,Fictional test record (non-abd Arabic surname for lexicon diversity).,2024-01-29,2024-06-10,1980-01-01,Fictiland,Fictional City Five
+SYN-021,Person,John Harold Mercer,Johnny Mercer,aka,SYN-SANCTIONS-A,Fictional test record (Western name).,2024-02-01,2024-06-11,1970-05-19,Other-Fictiland,Other Fictional City One
+SYN-022,Person,Robert Anderson Clarke,,,SYN-SANCTIONS-A,Fictional test record (Western name - no alias).,2024-02-02,2024-06-11,,,
+SYN-023,Person,William Foster Grant,Bill Grant,aka,SYN-TERROR-B,Fictional test record (Western name).,2024-02-03,2024-06-12,1963-08-22,Other-Fictiland,Other Fictional City Two
+SYN-024,Person,Elizabeth Marie Donovan,Liz Donovan,aka,SYN-TERROR-B,Fictional test record (Western name).,2024-02-04,2024-06-12,,,
+SYN-025,Person,Michael Patrick O'Connell,,,SYN-PROLIFERATION-C,Fictional test record (Western name - no alias).,2024-02-05,2024-06-13,1977-09-30,Other-Fictiland,Other Fictional City Three
+SYN-026,Person,Richard Alan Pemberton,Rick Pemberton,aka,SYN-PROLIFERATION-C,Fictional test record (Western name).,2024-02-06,2024-06-13,,,
+SYN-027,Person,Susan Margaret Whitfield,,,SYN-REGIONAL-D,Fictional test record (Western name - no alias).,2024-02-07,2024-06-14,1985-11-11,Other-Fictiland,Other Fictional City Four
+SYN-028,Person,David Lawrence Kingsley,Dave Kingsley,aka,SYN-REGIONAL-D,Fictional test record (Western name).,2024-02-08,2024-06-14,,,
+SYN-029,Person,Nicholas Andrew Falconer,,,SYN-FINANCE-E,Fictional test record (Western name - no alias).,2024-02-09,2024-06-15,1991-02-14,Other-Fictiland,Other Fictional City Five
+SYN-030,Person,Victor Emmanuel Castellano,Vittorio Castellano,aka,SYN-FINANCE-E,Fictional test record (non-Arabic transliteration variant for diversity).,2024-02-10,2024-06-15,1960-12-25,Other-Fictiland,Other Fictional City One
+SYN-031,Company,Al-Noor Trading Establishment,Alnoor Trading Est.;Al Noor Trading Company,aka;aka,SYN-SANCTIONS-A,Fictional test company record.,2024-03-01,2024-06-16,,,
+SYN-032,Company,Gulf Star Shipping Lines Ltd,Gulfstar Shipping Lines,aka,SYN-MARITIME,Fictional test company record.,2024-03-02,2024-06-16,,,
+SYN-033,Company,Mediterranean Import Export Holdings S.A.,Med Import Export Holdings,aka,SYN-FINANCE-E,Fictional test company record.,2024-03-03,2024-06-17,,,
+SYN-034,Company,Dar Al-Salam Investment Group,Dar Alsalam Investment Grp;Dar Es Salaam Investment Group,aka;aka,SYN-FINANCE-E,Fictional test company record.,2024-03-04,2024-06-17,,,
+SYN-035,Company,Crescent Horizon Petrochemicals FZE,Crescent Horizon Petrochem,aka,SYN-PROLIFERATION-C,Fictional test company record.,2024-03-05,2024-06-18,,,
+SYN-036,Company,Falcon Ridge Commodities Trading,,,SYN-SANCTIONS-A,Fictional test company record (no alias).,2024-03-06,2024-06-18,,,
+SYN-037,Company,Al-Fajr Construction & General Contracting,Alfajr Construction Co.;Al Fajr Contracting,aka;aka,SYN-REGIONAL-D,Fictional test company record.,2024-03-07,2024-06-19,,,
+SYN-038,Company,Pearl Coast Maritime Services LLC,Pearlcoast Maritime Services,aka,SYN-MARITIME,Fictional test company record.,2024-03-08,2024-06-19,,,
+SYN-039,Company,Zafran Logistics & Freight Forwarding,Zafaran Logistics,aka,SYN-REGIONAL-D,Fictional test company record.,2024-03-09,2024-06-20,,,
+SYN-040,Company,Nova Meridian Financial Consultants,,,SYN-FINANCE-E,Fictional test company record (no alias).,2024-03-10,2024-06-20,,,
+SYN-041,Vessel,MV Desert Mariner,Desert Mariner,aka,SYN-MARITIME,Fictional test vessel record.,2024-04-01,2024-06-21,,,
+SYN-042,Vessel,MV Crimson Horizon,,,SYN-MARITIME,Fictional test vessel record (no alias).,2024-04-02,2024-06-21,,,
+SYN-043,Vessel,MT Amber Current,Amber Current,aka,SYN-MARITIME,Fictional test vessel record.,2024-04-03,2024-06-22,,,
+SYN-044,Aircraft,Falconwing Cargo 7,,,SYN-AVIATION,Fictional test aircraft record (no alias).,2024-04-04,2024-06-22,,,
+SYN-045,Aircraft,Skybridge Air Freight 2,Skybridge Freight Two,aka,SYN-AVIATION,Fictional test aircraft record.,2024-04-05,2024-06-23,,,
+SYN-046,Person,Noura Fahad Al-Dossari,Nora Fahd Aldosari;Noor Fahad Al Dossari,aka;aka,SYN-SANCTIONS-A,Fictional test record.,2024-05-01,2024-06-24,1993-04-17,Fictiland,Fictional City Two
+SYN-047,Person,Anwar Sadiq Al-Jaber,Anouar Sadeq Aljaber,aka,SYN-TERROR-B,Fictional test record.,2024-05-02,2024-06-24,,,
+SYN-048,Person,Dalia Marwan Barhoum,Dalya Marwan Barhoum,aka,SYN-PROLIFERATION-C,Fictional test record.,2024-05-03,2024-06-25,1987-06-06,Fictiland,Fictional City Three
+SYN-049,Person,Faisal Nawaf Al-Otaibi,Faysal Nawwaf Alotaibi;Faisal Nawaf Al Utaybi,aka;aka,SYN-REGIONAL-D,Fictional test record.,2024-05-04,2024-06-25,,,
+SYN-050,Person,Mariam Youssef Khalaf,Maryam Yusuf Khalaf;Mariam Yousef Khalaf,aka;aka,SYN-FINANCE-E,Fictional test record.,2024-05-05,2024-06-26,1995-01-30,Fictiland,Fictional City Four
