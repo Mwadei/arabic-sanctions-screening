@@ -17,6 +17,9 @@ short as possible — see `docs/DECISIONS.md` for the package policy.
 | Testcontainers.MsSql | 4.17.0 | `SanctionScreen.Infrastructure.Tests` | Spins up a real, throwaway SQL Server 2022 container for the import integration test, then tears it down automatically. | Lets the test suite prove the schema/migrations/import logic against a real SQL Server engine (required — this project is explicitly T-SQL-only, so no in-memory fake database would actually prove anything) without a developer having to remember to start one by hand before running `dotnet test`. Already the documented plan for this stack (see `docs/PLAN.md`/`docs/DECISIONS.md`). |
 | Swashbuckle.AspNetCore | 11.0.1 | `SanctionScreen.Api` | Swagger/OpenAPI document generation plus the interactive Swagger UI page. | The brief explicitly asks for a working Swagger **UI**, not just an OpenAPI JSON document — the built-in `Microsoft.AspNetCore.OpenApi` package (already present from Phase 1's scaffolding) only generates the document, with no bundled UI, so it was removed and replaced with Swashbuckle, which brings both the generator and the UI in one package rather than two. Pulls in `Microsoft.OpenApi` 3.x as a transitive dependency, which moved every model type into the flat `Microsoft.OpenApi` namespace and changed schema/media-type `Example` to a plain `System.Text.Json.Nodes.JsonNode` — both adjusted for in `ScreeningExamplesOperationFilter`. |
 | Microsoft.Extensions.DependencyInjection | 11.0.0 | `SanctionScreen.Application.Tests` | A real, minimal `IServiceProvider`/`ServiceCollection` for `DispatcherTests`, so the hand-rolled CQRS dispatcher is proven against the actual DI container it runs under in `SanctionScreen.Api`, not a hand-faked stand-in. | Test-only dependency — `SanctionScreen.Application` itself still takes zero NuGet packages (see below); only its test project needs a concrete container to construct. |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.0 | `SanctionScreen.Api.IntegrationTests` | Provides `WebApplicationFactory<Program>`: boots the real API in-memory (full HTTP pipeline, real middleware/auth/rate-limiting/controllers) for the Phase 5 integration suite. | The standard, Microsoft-maintained package for exactly this purpose — no real alternative exists for in-process ASP.NET Core integration testing. |
+| Testcontainers.MsSql | 4.17.0 | `SanctionScreen.Api.IntegrationTests` | Spins up a real, throwaway SQL Server 2022 container for the integration suite's own isolated database — same package, same pattern as `SanctionScreen.Infrastructure.Tests` (see above), reused rather than reinvented. | Already the established, proven choice for this exact need elsewhere in this solution. |
+| BenchmarkDotNet | 0.15.4 | `SanctionScreen.Benchmarks` | Standard .NET micro-benchmarking harness — statistically sound timing (warmup/pilot/actual runs, outlier handling), used to measure both the full screening call against the real OFAC-scale dataset and the pure in-memory matching engine cost. | The de facto standard for .NET benchmarking; no credible hand-rolled alternative (naive `Stopwatch` timing misses JIT warmup/GC noise/statistical rigor that BenchmarkDotNet handles correctly out of the box). |
 
 No packages have been added to `SanctionScreen.Domain` or
 `SanctionScreen.Matching` — in particular, `SanctionScreen.Matching` is
@@ -27,9 +30,3 @@ Phase 4** — its hand-rolled CQRS dispatcher depends only on the base-class-
 library `System.IServiceProvider`, not `Microsoft.Extensions.DependencyInjection`,
 and its options classes are plain POCOs bound by `SanctionScreen.Api`'s
 composition root rather than `IOptions<T>` — see docs/DECISIONS.md.
-
-Packages that will be needed starting in later phases (not added yet, listed
-here so the intent is visible ahead of time):
-
-- **BenchmarkDotNet** (Phase 5) — standard .NET benchmarking harness, used in
-  `SanctionScreen.Benchmarks`.

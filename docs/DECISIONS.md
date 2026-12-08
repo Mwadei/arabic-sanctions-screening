@@ -509,6 +509,76 @@ rather than only in a comment. The manual-override box is a cheap fallback
 for the one real gap this leaves — anyone who points the page at a
 non-Development deployment still needs a way in.
 
+## Phase 5: API integration tests — WebApplicationFactory + Testcontainers, one shared collection fixture
+
+**Decision:** `SanctionScreen.Api.IntegrationTests` uses
+`Microsoft.AspNetCore.Mvc.Testing`'s `WebApplicationFactory<Program>` to boot
+the real API (real routing, real `ApiKeyAuthMiddleware`, real rate limiter,
+real controllers/dispatcher/handlers/Dapper repositories, real matching
+engine) against its own disposable SQL Server container — the same
+`Testcontainers.MsSql` package and pattern
+`SanctionScreen.Infrastructure.Tests.ImportTestFixture` already established,
+reused rather than reinvented. `ApiTestFixture` starts the container, applies
+every migration, imports the synthetic list, then creates the factory with
+`ConfigureAppConfiguration` overriding `ConnectionStrings:SanctionScreen` and
+both `ApiKeys:*` values to point at that isolated database and test-only
+keys — never the real local `docker-compose` database or this machine's own
+user-secrets. One `ApiTestFixture` instance is shared by every test class in
+the assembly via `ICollectionFixture`/`[Collection("Api collection")]`
+(rather than one per test class via `IClassFixture`, which would start a
+separate container per class) — xUnit runs test classes within one
+collection sequentially against each other, which is exactly what sharing
+one mutable fixture like a single running API instance needs. `Program.cs`
+gained a trailing `public partial class Program { }` purely so
+`WebApplicationFactory<Program>` can reference the type from a different
+assembly — the compiler-synthesized class from top-level statements is
+`internal` otherwise.
+
+Exposing `Program.cs`'s entry point this way also meant deciding what
+"the API's own configured API key" (needed by the new demo page) should mean
+in an integration-test context: it doesn't, by design — these tests never
+touch the Development-only `/demo/config` endpoint at all, supplying their
+own fixed test keys directly as headers instead, which is simpler and keeps
+the two concerns (the demo page's convenience endpoint, the test suite's
+auth) unrelated to each other.
+
+**Reasoning:** the brief asks for genuine isolation from the long-lived
+manual-testing `docker compose` container's data — reusing Phase 3's
+Testcontainers approach rather than, say, pointing the test suite at a
+pre-shared test database is what actually delivers that, the same way it
+already did for `SanctionScreen.Infrastructure.Tests`. Routing requests
+through the real HTTP pipeline (rather than calling handlers directly, which
+`SanctionScreen.Application.Tests` already does with fake repositories) is
+the entire point of an *API* integration suite: it is the only place
+`ApiKeyAuthMiddleware`, ASP.NET Core's automatic model-state validation
+(discovered to matter directly — see the next entry), and the real
+Dapper/stored-procedure path are all exercised together. Tests look up
+entity ids dynamically via a screening call rather than hardcoding identity
+values, since a fresh container means fresh auto-generated ids every run.
+
+## Phase 5: two distinct 400 shapes for "no name" — an empty string trips ASP.NET Core's own model validation, not the Application layer's
+
+**Decision:** no code change; documented after being caught empirically by
+this phase's own integration test. `ScreenNameRequest.Name` carries
+`[Required]`, and `RequiredAttribute` treats a blank or whitespace-only
+string as missing (it trims before checking length) — so an empty-string
+`name` in the request body is rejected by `[ApiController]`'s automatic
+model-state validation (producing an `errors: { "Name": [...] }` shape,
+PascalCase, model-binding's own message) before the request ever reaches
+`NameScreeningEngine.ValidateName` (which would have produced lowercase
+`"name"`, the Application layer's own message). Both are valid 400
+`application/problem+json` responses; `AuthAndValidationTests` asserts on the
+shape actually observed (case-insensitive key match on `"name"`) rather than
+assuming which validation path fires.
+
+**Reasoning:** this is the same "two paths, two shapes" trade-off Phase 4's
+decision log already called out and explicitly judged not worth unifying
+further — this entry just records the specific, previously-unverified detail
+of which path an empty string actually takes (discovered only because this
+phase's integration test calls the real HTTP endpoint, rather than the
+Application-layer unit tests, which call `NameScreeningEngine` directly and
+so never exercise model binding's own `[Required]` check at all).
+
 ## Package policy
 
 **Decision:** every NuGet package added to any project must be logged in
