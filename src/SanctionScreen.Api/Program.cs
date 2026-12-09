@@ -37,8 +37,18 @@ builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection(Ra
 
 builder.Services.AddSanctionScreenServices(builder.Configuration, builder.Environment);
 
-string connectionString = builder.Configuration.GetConnectionString("SanctionScreen") ?? string.Empty;
-builder.Services.AddSingleton(new SqlServerHealthCheck(connectionString));
+// Registered as a factory, not a precomputed instance: the connection string
+// is read from IConfiguration (resolved from DI) only once something actually
+// asks the container for a SqlServerHealthCheck, which happens after the host
+// has fully built. Reading builder.Configuration directly into a local here
+// instead would capture whatever was configured *before* builder.Build() runs
+// — fine from a published appsettings.json/environment-variable/user-secrets
+// value, but wrong for a WebApplicationFactory-based test host (see
+// SanctionScreen.Api.IntegrationTests/ApiTestFixture.cs), whose
+// ConfigureAppConfiguration override only takes effect as part of that same
+// Build() call and so would never reach a value already captured before it.
+builder.Services.AddSingleton<SqlServerHealthCheck>(sp =>
+    new SqlServerHealthCheck(sp.GetRequiredService<IConfiguration>().GetConnectionString("SanctionScreen") ?? string.Empty));
 builder.Services.AddHealthChecks().AddCheck<SqlServerHealthCheck>("database");
 
 var rateLimitOptions = builder.Configuration.GetSection(RateLimitOptions.SectionName).Get<RateLimitOptions>() ?? new RateLimitOptions();
@@ -63,6 +73,14 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+// Read only now, after Build(): app.Configuration is the fully-built
+// configuration, so this reflects any override a test host applied via
+// WebApplicationFactory's ConfigureAppConfiguration (see the comment on the
+// SqlServerHealthCheck registration above for the full explanation — reading
+// builder.Configuration into a local before Build() would have silently
+// missed that override).
+string connectionString = app.Configuration.GetConnectionString("SanctionScreen") ?? string.Empty;
+
 // Apply any migration not yet applied to the configured database on
 // startup — the "proper trigger" docs/PLAN.md's Phase 3 entry deferred to
 // Phase 4, replacing the "run this by hand" instructions there. Only
@@ -71,7 +89,7 @@ var app = builder.Build();
 // in an environment where one simply hasn't been set yet.
 if (!string.IsNullOrEmpty(connectionString))
 {
-    string migrationsDirectory = builder.Configuration["Database:MigrationsDirectory"]
+    string migrationsDirectory = app.Configuration["Database:MigrationsDirectory"]
         ?? RepoPaths.DefaultMigrationsDirectory(builder.Environment);
 
     var migrationRunner = new MigrationRunner(connectionString, migrationsDirectory);

@@ -1115,3 +1115,65 @@ phase did not edit `docker-compose.yml` itself (explicitly out of scope —
 documentation only); see this phase's final report for a related Dockerfile
 issue the next phase (or the developer) should look at before relying on
 `docker compose up --build` end to end.
+
+## CI fix: connection string resolved lazily from DI instead of captured before `Build()`
+
+**Decision:** `ServiceRegistration.AddSanctionScreenServices` and
+`Program.cs`'s `SqlServerHealthCheck` registration no longer read
+`ConnectionStrings:SanctionScreen` out of `IConfiguration` once, into a
+local variable, while registering services (i.e. while running on
+`builder`, before `builder.Build()` is called). Instead, every repository,
+`IListImportService`, and `SqlServerHealthCheck` is registered with a
+factory delegate that resolves `IConfiguration` from the service provider
+and reads the connection string *inside* the delegate — which only runs the
+first time something actually asks DI for that service, always after the
+host has fully built. `Program.cs`'s own startup-migration block now also
+re-reads the connection string from `app.Configuration` after `Build()`
+rather than reusing a pre-`Build()` local.
+
+**Reasoning:** this was the real root cause of the first GitHub Actions CI
+run failing 8/15 in `SanctionScreen.Api.IntegrationTests` (health check
+`Unhealthy("No database connection string is configured")`,
+`CandidateLookupRepository`/`EntityRepository` throwing
+`InvalidOperationException: The ConnectionString property has not been
+initialized`) while the same suite had passed 15/15 during local
+development. `ApiTestFixture` boots the real app via
+`WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+builder.ConfigureAppConfiguration(...))` to point the app at its own
+disposable Testcontainers SQL Server instance instead of whatever is
+configured for a normal run. That override is only applied to the
+configuration as part of the `WebApplicationFactory` machinery's handling of
+the `builder.Build()` call inside `Program.cs`'s top-level statements — it
+cannot and does not affect anything that already ran *before* that line.
+Both `AddSanctionScreenServices` (called from `builder.Services...` before
+`Build()`) and the health check registration were reading
+`configuration.GetConnectionString("SanctionScreen")` into a plain `string`
+at that point and closing over it, so every repository and the health check
+permanently held whichever value was configured *before* the test's
+override ever had a chance to apply — never the isolated test database's
+connection string.
+
+This was never visible locally because this machine has a real
+`ConnectionStrings:SanctionScreen` value in this project's user-secrets
+(pointing at the long-lived `sanctionscreen-sql` Docker Compose container
+used for manual testing). That pre-`Build()` read quietly picked up a real,
+reachable connection string instead of an empty one, so the app's
+repositories silently queried the long-lived dev database — not the
+fixture's isolated Testcontainers one as every test's intent and comments
+assume — and happened not to throw, so the suite still reported 15/15.
+Reproducing the exact CI command sequence locally
+(`dotnet build --no-restore --configuration Release` then
+`dotnet test --no-build --configuration Release`) with this project's
+user-secrets temporarily cleared reproduced the CI failure exactly (8/15
+failing, same exceptions), confirming the bug has nothing to do with
+Debug/Release or `--no-build`/`--no-restore` and everything to do with this
+ordering. GitHub Actions' `ubuntu-latest` runner simply has no user-secrets
+and no `ConnectionStrings__SanctionScreen` environment variable, so it saw
+the real bug: an empty placeholder baked in permanently.
+
+The fix (resolve from `IServiceProvider`/`IConfiguration` at the point of
+actual use, instead of capturing a value read once up front) is the smallest
+change that makes the override reach every connection-string consumer
+reliably, in every environment — CI, local development with user-secrets
+set, and a from-source Debug run alike — rather than only papering over the
+one test-visible symptom.

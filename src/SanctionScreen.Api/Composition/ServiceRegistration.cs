@@ -21,8 +21,6 @@ public static class ServiceRegistration
 {
     public static IServiceCollection AddSanctionScreenServices(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
-        string connectionString = configuration.GetConnectionString("SanctionScreen") ?? string.Empty;
-
         var screeningOptions = new ScreeningApiOptions();
         configuration.GetSection(ScreeningApiOptions.SectionName).Bind(screeningOptions);
         services.AddSingleton(screeningOptions);
@@ -34,18 +32,36 @@ public static class ServiceRegistration
             ?? RepoPaths.DefaultSyntheticCsvPath(environment);
 
         // Repositories (Infrastructure implementations of Application's ports).
-        services.AddScoped<ICandidateLookupRepository>(_ => new CandidateLookupRepository(connectionString));
-        services.AddScoped<ICandidateDetailRepository>(_ => new CandidateDetailRepository(connectionString));
-        services.AddScoped<IScreeningAuditRepository>(_ => new ScreeningAuditRepository(connectionString));
-        services.AddScoped<IEntityRepository>(_ => new EntityRepository(connectionString));
-        services.AddScoped<IListStatusRepository>(_ => new ListStatusRepository(connectionString));
+        //
+        // Each factory below resolves the connection string from IConfiguration
+        // *inside* the delegate — i.e. lazily, the first time DI actually
+        // creates the scoped instance — rather than closing over a value read
+        // once up front. This matters: AddSanctionScreenServices runs from
+        // Program.cs before builder.Build() is called, while a test host
+        // (WebApplicationFactory's ConfigureAppConfiguration, used by
+        // SanctionScreen.Api.IntegrationTests to point at its isolated
+        // Testcontainers database) only takes effect as part of that Build()
+        // call. A connection string captured here as a plain local would
+        // therefore always be the pre-override value — on this machine that
+        // silently happened to be a real, working connection string from
+        // user-secrets (so it went unnoticed locally), but in CI, with no
+        // user-secrets present, it was the empty appsettings.json placeholder,
+        // which fails outright. Resolving IConfiguration from the request-time
+        // service provider instead means every repository gets whatever
+        // connection string is in the final, fully-built configuration — see
+        // docs/DECISIONS.md.
+        services.AddScoped<ICandidateLookupRepository>(sp => new CandidateLookupRepository(ResolveConnectionString(sp)));
+        services.AddScoped<ICandidateDetailRepository>(sp => new CandidateDetailRepository(ResolveConnectionString(sp)));
+        services.AddScoped<IScreeningAuditRepository>(sp => new ScreeningAuditRepository(ResolveConnectionString(sp)));
+        services.AddScoped<IEntityRepository>(sp => new EntityRepository(ResolveConnectionString(sp)));
+        services.AddScoped<IListStatusRepository>(sp => new ListStatusRepository(ResolveConnectionString(sp)));
 
         // A single shared HttpClient is enough here: ListImportService only
         // ever uses it to build a short-lived OfacSdnListSource per refresh
         // call, the same pattern docs/PLAN.md's manual-run instructions use.
         services.AddSingleton(new HttpClient());
         services.AddScoped<IListImportService>(sp => new ListImportService(
-            connectionString, syntheticCsvPath, ofacOptions, sp.GetRequiredService<HttpClient>()));
+            ResolveConnectionString(sp), syntheticCsvPath, ofacOptions, sp.GetRequiredService<HttpClient>()));
 
         // CQRS plumbing. Dispatcher must be Scoped, not Singleton: it takes
         // a plain IServiceProvider and resolves handlers from it on every
@@ -64,4 +80,14 @@ public static class ServiceRegistration
 
         return services;
     }
+
+    /// <summary>
+    /// Reads <c>ConnectionStrings:SanctionScreen</c> from the request-time
+    /// <see cref="IConfiguration"/> (resolved from DI, after the host has
+    /// fully built) rather than a value captured during service registration
+    /// (resolved before the host builds) — see the long comment above this
+    /// method's call sites for why that distinction is the whole fix.
+    /// </summary>
+    private static string ResolveConnectionString(IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("SanctionScreen") ?? string.Empty;
 }
