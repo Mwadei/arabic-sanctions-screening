@@ -15,6 +15,7 @@
     <ProjectReference Include="..\SanctionScreen.Domain\SanctionScreen.Domain.csproj" />
     <ProjectReference Include="..\SanctionScreen.Application\SanctionScreen.Application.csproj" />
     <ProjectReference Include="..\SanctionScreen.Infrastructure\SanctionScreen.Infrastructure.csproj" />
+    <ProjectReference Include="..\SanctionScreen.Infrastructure.Postgres\SanctionScreen.Infrastructure.Postgres.csproj" />
   </ItemGroup>
 
 </Project>

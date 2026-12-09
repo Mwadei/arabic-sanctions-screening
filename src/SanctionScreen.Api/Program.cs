@@ -6,9 +6,11 @@ using SanctionScreen.Api.Auth;
 using SanctionScreen.Api.Composition;
 using SanctionScreen.Api.ErrorHandling;
 using SanctionScreen.Api.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using SanctionScreen.Api.RateLimiting;
 using SanctionScreen.Api.Swagger;
 using SanctionScreen.Infrastructure.Migrations;
+using SanctionScreen.Infrastructure.Postgres.Migrations;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,8 +40,9 @@ builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection(Ra
 builder.Services.AddSanctionScreenServices(builder.Configuration, builder.Environment);
 
 // Registered as a factory, not a precomputed instance: the connection string
-// is read from IConfiguration (resolved from DI) only once something actually
-// asks the container for a SqlServerHealthCheck, which happens after the host
+// (and, as of the dual-provider change, "Database:Provider") is read from
+// IConfiguration (resolved from DI) only once something actually asks the
+// container for the registered IHealthCheck, which happens after the host
 // has fully built. Reading builder.Configuration directly into a local here
 // instead would capture whatever was configured *before* builder.Build() runs
 // — fine from a published appsettings.json/environment-variable/user-secrets
@@ -47,9 +50,22 @@ builder.Services.AddSanctionScreenServices(builder.Configuration, builder.Enviro
 // SanctionScreen.Api.IntegrationTests/ApiTestFixture.cs), whose
 // ConfigureAppConfiguration override only takes effect as part of that same
 // Build() call and so would never reach a value already captured before it.
-builder.Services.AddSingleton<SqlServerHealthCheck>(sp =>
-    new SqlServerHealthCheck(sp.GetRequiredService<IConfiguration>().GetConnectionString("SanctionScreen") ?? string.Empty));
-builder.Services.AddHealthChecks().AddCheck<SqlServerHealthCheck>("database");
+//
+// Registered against the IHealthCheck interface (not either concrete type)
+// so the same "database" check name resolves to whichever provider is
+// actually configured — SqlServerHealthCheck is untouched from before this
+// change; PostgresHealthCheck is its direct PostgreSQL equivalent — see
+// docs/DECISIONS.md.
+builder.Services.AddSingleton<IHealthCheck>(sp =>
+{
+    var configuration = sp.GetRequiredService<IConfiguration>();
+    string connectionString = configuration.GetConnectionString("SanctionScreen") ?? string.Empty;
+    string provider = configuration["Database:Provider"] ?? "SqlServer";
+    return string.Equals(provider, "Postgres", StringComparison.OrdinalIgnoreCase)
+        ? new PostgresHealthCheck(connectionString)
+        : new SqlServerHealthCheck(connectionString);
+});
+builder.Services.AddHealthChecks().AddCheck<IHealthCheck>("database");
 
 var rateLimitOptions = builder.Configuration.GetSection(RateLimitOptions.SectionName).Get<RateLimitOptions>() ?? new RateLimitOptions();
 builder.Services.AddRateLimiter(options =>
@@ -89,11 +105,13 @@ string connectionString = app.Configuration.GetConnectionString("SanctionScreen"
 // in an environment where one simply hasn't been set yet.
 if (!string.IsNullOrEmpty(connectionString))
 {
+    string databaseProvider = app.Configuration["Database:Provider"] ?? "SqlServer";
     string migrationsDirectory = app.Configuration["Database:MigrationsDirectory"]
-        ?? RepoPaths.DefaultMigrationsDirectory(builder.Environment);
+        ?? RepoPaths.DefaultMigrationsDirectory(builder.Environment, databaseProvider);
 
-    var migrationRunner = new MigrationRunner(connectionString, migrationsDirectory);
-    IReadOnlyList<string> applied = await migrationRunner.ApplyAsync();
+    IReadOnlyList<string> applied = string.Equals(databaseProvider, "Postgres", StringComparison.OrdinalIgnoreCase)
+        ? await new PostgresMigrationRunner(connectionString, migrationsDirectory).ApplyAsync()
+        : await new MigrationRunner(connectionString, migrationsDirectory).ApplyAsync();
     if (applied.Count > 0)
     {
         app.Logger.LogInformation("Applied {Count} database migration(s): {Migrations}", applied.Count, string.Join(", ", applied));
