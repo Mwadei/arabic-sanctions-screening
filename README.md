@@ -201,6 +201,46 @@ dotnet run
 Migrations apply automatically on startup, same as the Docker path. Then
 seed the synthetic sample list (see below).
 
+## Running against PostgreSQL
+
+This project's primary, fully-documented, fully-tested stack is **SQL
+Server/T-SQL** — that is the real showcase, and everything above assumes it.
+A second, parallel PostgreSQL provider also exists
+(`SanctionScreen.Infrastructure.Postgres`, implementing the exact same
+`SanctionScreen.Application.Abstractions` interfaces as the SQL Server
+repositories), for one reason only: it lets this project run on a **free,
+always-on hosted demo** (Render for the API, Neon for PostgreSQL — both
+genuinely free, no credit card, unlike any free SQL Server hosting option) so
+LinkedIn visitors can try it live. It is purely additive — the SQL Server
+path is unchanged and remains the default.
+
+Select the provider via one config key, `Database:Provider`:
+`ConnectionStrings__SanctionScreen` always holds whichever provider's
+connection string is active. `SqlServer` (or leaving the key unset) is the
+default and runs exactly as described above. Setting it to `Postgres` makes
+the API apply migrations from `database/migrations-postgres/` instead of
+`database/migrations/`, and registers the PostgreSQL repositories/importer
+instead of the SQL Server ones — nothing else about the API changes.
+
+To run the PostgreSQL path locally: point `ConnectionStrings:SanctionScreen`
+at any PostgreSQL 14+ instance (a local install, `docker run -d -p 5432:5432
+-e POSTGRES_PASSWORD=... postgres:16-alpine`, or a free Neon project), set
+`Database:Provider` to `Postgres`, and run the API the same way as the SQL
+Server quick start above — migrations apply automatically on startup, same
+as always. To run just the PostgreSQL data-layer tests (a real, disposable
+PostgreSQL container via Testcontainers, same pattern as the SQL Server
+suite):
+
+```bash
+dotnet test tests/SanctionScreen.Infrastructure.Postgres.Tests
+```
+
+See `docs/DECISIONS.md` for the full architectural reasoning (why a second
+provider rather than a full swap, how PostgreSQL's lack of table-valued
+parameters and `SqlBulkCopy` were handled, and how the SQL Server
+candidate-lookup per-key-cap fix carries over) and `docs/PACKAGES.md` for the
+PostgreSQL-specific packages.
+
 ## API reference
 
 All six routes, with real `curl` examples against entities that actually
@@ -347,15 +387,18 @@ Returns plain-text `Healthy` (200) or `Unhealthy` (503), backed by a real
 
 ## Tests
 
-186 automated tests, all passing, across four test projects:
+199 automated tests, all passing, across five test projects — 186 of them
+are the original SQL Server-path suite (unchanged); the rest prove the
+PostgreSQL path described above:
 
 | Project | What it covers | Tests |
 |---|---:|---:|
 | `SanctionScreen.Matching.Tests` | Normalization, transliteration, Jaro-Winkler, phonetic keys, scoring — every mandatory Arabic test case | 122 |
 | `SanctionScreen.Application.Tests` | CQRS handlers against fake repositories (validation, scoring pipeline, alias selection) | 28 |
 | `SanctionScreen.Infrastructure.Tests` | Schema/migrations/import against a real, disposable SQL Server (Testcontainers) | 21 |
-| `SanctionScreen.Api.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory`, against its own isolated database | 15 |
-| **Total** | | **186** |
+| `SanctionScreen.Api.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory`, against its own isolated database (15 SQL Server + 2 PostgreSQL end-to-end) | 17 |
+| `SanctionScreen.Infrastructure.Postgres.Tests` | Schema/migrations/import/candidate-lookup against a real, disposable PostgreSQL (Testcontainers) | 11 |
+| **Total** | | **199** |
 
 `dotnet build` is clean across the whole solution: 0 warnings, 0 errors.
 

@@ -1177,3 +1177,358 @@ change that makes the override reach every connection-string consumer
 reliably, in every environment — CI, local development with user-secrets
 set, and a from-source Debug run alike — rather than only papering over the
 one test-visible symptom.
+
+## Dual-provider data access: a second, parallel PostgreSQL path for the free hosted demo
+
+**Decision:** added `SanctionScreen.Infrastructure.Postgres`, a second,
+complete implementation of every `SanctionScreen.Application.Abstractions`
+repository interface (`ICandidateLookupRepository`, `IEntityRepository`,
+`ICandidateDetailRepository`, `IScreeningAuditRepository`,
+`IListStatusRepository`, `IListImportService`), a parallel migrations folder
+(`database/migrations-postgres/`), and a config-driven switch
+(`Database:Provider`, `"SqlServer"` by default or `"Postgres"`) in
+`ServiceRegistration.cs`/`Program.cs` that picks which concrete set gets
+registered. The existing `SanctionScreen.Infrastructure` (SQL Server/T-SQL)
+path is untouched in behavior — every one of its 186 pre-existing tests still
+passes unmodified, and the default (`Database:Provider` unset) still runs
+exactly the SQL Server path it always did.
+
+**Reasoning:** the developer wants a free, always-reachable live demo for
+LinkedIn visitors, and no hosting provider offers free, always-on, 24/7
+managed SQL Server with no credit card anywhere — Render (API hosting) +
+Neon (PostgreSQL) do. This project's whole identity and purpose, though, is
+showcasing real, hand-written SQL Server/T-SQL work for financial-compliance
+screening — that has to stay the primary, fully-documented, fully-tested
+path, not get replaced or diluted. A second, additive, parallel provider
+behind a config switch gets a free demo without weakening that, and without
+touching a single line of the SQL Server path's own code — the two providers
+share only `SanctionScreen.Application`'s interfaces and
+`SanctionScreen.Domain`'s types, exactly the seam this project's layering was
+already built around. The alternative (swapping SQL Server out for
+PostgreSQL everywhere, or building some abstraction layer both providers run
+through) was rejected: either would mean the project's primary, intended
+showcase stack is no longer what's actually tested/running day to day, which
+directly contradicts the brief's explicit instruction not to weaken the SQL
+Server path.
+
+## Dual-provider: PostgreSQL repositories stay raw SQL/Dapper too — no EF Core on either side
+
+**Decision:** `SanctionScreen.Infrastructure.Postgres` uses Npgsql + Dapper
+directly, the same way `SanctionScreen.Infrastructure` uses
+`Microsoft.Data.SqlClient` + Dapper — no Entity Framework Core, no other ORM,
+on either provider.
+
+**Reasoning:** this project's documented rule is "T-SQL only, no EF Core" —
+but the real reason behind that rule is "hand-written SQL done right" as this
+project's whole identity, not merely "T-SQL specifically." Letting the
+PostgreSQL path reach for an ORM because it's "only a demo path" would turn
+one half of this dual-provider story into a worse advertisement for the
+other half: a visitor curious enough to open the repository and compare the
+two provider folders should find the same engineering standard in both, not
+a shortcut taken the moment SQL Server wasn't the engine in play.
+
+## Dual-provider: snake_case schema with column aliasing, not quoted PascalCase
+
+**Decision:** every PostgreSQL table/column name in
+`database/migrations-postgres/` is snake_case and unquoted (idiomatic
+PostgreSQL — unquoted identifiers fold to lower case). Every repository query
+that feeds a Dapper-mapped C#/record type aliases its `SELECT` columns back
+to the exact PascalCase name Dapper needs (e.g. `source_list AS "SourceList"`).
+
+**Reasoning:** the alternative — literally mirroring SQL Server's
+`PK_SanctionedEntity`-style PascalCase table/column names via quoted
+PostgreSQL identifiers (`CREATE TABLE "SanctionedEntity" ("SourceList" ...)`)
+— would require every single reference to those objects, in every migration
+file and every query, to carry exact-case double quotes forever, with a
+silent runtime error (not a compile error) the moment anyone forgot one.
+snake_case is how PostgreSQL schemas are actually written in practice, and
+the handful of `AS "PascalCase"` aliases needed for Dapper materialization is
+a small, localized, easy-to-get-right cost by comparison — paid once per
+query, not once per identifier reference everywhere.
+
+## Dual-provider: no TVPs — `text[]`/`bigint[]` array parameters with `ANY(...)`/`unnest()` instead
+
+**Decision:** wherever the SQL Server path passes a set of values into a
+query via a table-valued parameter (`dbo.PhoneticKeyList` for
+`usp_GetCandidatesByPhoneticKeys`, `dbo.EntityIdList` for
+`usp_GetCandidateDetails`), the PostgreSQL path instead passes a plain CLR
+array (`string[]`/`long[]`) straight through Npgsql, matched in SQL with
+`= ANY(@Param)` (a plain filter) or `unnest(@Param)` (when the set itself
+needs to be queried as rows, as in `get_candidates_by_phonetic_keys`'s
+`WHERE nt.phonetic_key = ANY(phonetic_keys)`).
+
+**Reasoning:** PostgreSQL has no table-valued-parameter concept at all — its
+native, idiomatic equivalent for "pass a set of scalars into a query" is an
+array parameter, which Npgsql maps directly to/from a CLR array with no extra
+plumbing (no `DataTable`, no named user-defined type to create first). This
+is not a workaround or a simplification of the SQL Server approach; it is
+the actual standard way to do this in PostgreSQL.
+
+## Dual-provider: only `get_candidates_by_phonetic_keys` and `merge_staged_import` are PostgreSQL functions
+
+**Decision:** of the five SQL Server stored procedures
+(`usp_GetCandidatesByPhoneticKeys`, `usp_GetCandidateDetails`,
+`usp_GetEntityDetail`, `usp_GetListStatus`, `usp_WriteScreeningAudit`,
+`usp_MergeStagedImport`), only the candidate-lookup and staged-import-merge
+logic were reimplemented as PostgreSQL functions
+(`database/migrations-postgres/003_create_functions.sql`). The rest
+(`EntityRepository`, `CandidateDetailRepository`, `ListStatusRepository`,
+`ScreeningAuditRepository`) issue a single straight-line parameterized query
+directly through Dapper, with no PostgreSQL function wrapping it.
+
+**Reasoning:** "every query lives in a stored procedure" is a deliberate SQL
+Server-side convention this project follows throughout, but the two
+PostgreSQL functions that do exist each have a concrete technical reason to
+exist as functions rather than inline SQL: `get_candidates_by_phonetic_keys`
+needs the `ROW_NUMBER() OVER (PARTITION BY ...)` per-key-cap window-function
+logic (see the next entry) wrapped somewhere reusable, and
+`merge_staged_import` needs genuinely sequential, multi-statement procedural
+logic (DELETE, then INSERT-with-RETURNING, then two more INSERTs, then a
+final SELECT) that a single declarative SQL statement cannot safely express
+(see the dedicated entry on this below). Every other query here is one
+`SELECT`/`INSERT ... RETURNING` with no branching and no ordering
+requirement beyond what one statement already guarantees — wrapping those in
+a function too would be reproducing a SQL Server idiom for its own sake,
+not because PostgreSQL needs it. The trade-off this creates (`EntityRepository`
+runs 3 sequential queries over one connection instead of SQL Server's single
+`usp_GetEntityDetail` call with 3 result sets; `CandidateDetailRepository`
+runs 2 instead of 1) is accepted deliberately: `GET /entities/{id}` is not
+the round-trip-count-sensitive hot path this project's own benchmark/roadmap
+flags (screening is — see README's Performance and Limitations sections),
+and PostgreSQL has no multiple-result-sets-from-one-call concept the way a
+SQL Server stored procedure's batch of `SELECT`s does, so preserving the
+exact round-trip count there would need real extra machinery (e.g. a JSON-
+aggregating function) for a peripheral endpoint, not a natural translation.
+
+## Dual-provider: the per-phonetic-key cap (SQL Server migration 005's fix) is simply how the PostgreSQL schema was written from the start
+
+**Decision:** `get_candidates_by_phonetic_keys` bakes in the per-requested-
+-key `ROW_NUMBER() OVER (PARTITION BY phonetic_key ORDER BY entity_id)` cap
+directly — there is no PostgreSQL equivalent of a separate "005" follow-up
+migration that fixes an earlier, buggier global-`TOP(@MaxResults)` version.
+
+**Reasoning:** migration 005 exists on the SQL Server side specifically
+because a previously-deployed SQL Server database (including the long-lived
+`docker-compose` container holding the real OFAC-SDN import) already had the
+buggy global-cap procedure in it, and `MigrationRunner` only ever applies new
+migrations forward, never edits an already-applied one in place — see that
+migration's own file comment for the full incident. The PostgreSQL schema has
+no equivalent history: it is created fresh by this same change, with no
+previously-deployed PostgreSQL database anywhere carrying the old, buggy
+behavior that a follow-up migration would need to correct. Writing the
+correct, already-fixed logic directly into the one candidate-lookup function
+this schema has ever had is therefore not a shortcut — it is the complete,
+correct equivalent, verified by
+`SanctionScreen.Infrastructure.Postgres.Tests`'s own
+`GetCandidatesByPhoneticKeys_PerKeyCapGivesARareKeyItsOwnBudgetEvenWhenAPopularKeyIsSwamped`
+test, which reproduces the exact starvation shape the SQL Server incident
+found (a popular key's 200+ decoys vs. a target reachable only through a
+second, rare key) and proves the PostgreSQL function does not fall into it.
+
+## Dual-provider: `merge_staged_import` is PL/pgSQL with a local temp table, not one chained CTE statement
+
+**Decision:** `merge_staged_import` (the PostgreSQL equivalent of
+`usp_MergeStagedImport`) is written as a PL/pgSQL function whose statements
+— `DELETE`, then an `INSERT ... RETURNING` into a session-local temporary
+table (`ON COMMIT DROP`), then two more `INSERT`s joined against that temp
+table, then a final `RETURN QUERY` — execute strictly in the order written,
+rather than as one single declarative SQL statement built from chained
+writable CTEs (`WITH deleted AS (DELETE ...), inserted AS (INSERT ...
+RETURNING ...), ... SELECT ...`).
+
+**Reasoning:** PostgreSQL does not guarantee an execution order between
+independent (non-data-dependent) writable CTEs inside one `WITH` clause — the
+documentation is explicit that "the order in which the specified updates
+actually happen is unpredictable" unless one CTE's output is read by another.
+A `deleted AS (DELETE FROM sanctioned_entity WHERE source_list = ...)` CTE
+with nothing reading its result has no data dependency forcing it to run
+before the `inserted AS (INSERT INTO sanctioned_entity ...)` CTE that follows
+it in the same statement — which matters a great deal here specifically
+because `sanctioned_entity` has a `UNIQUE (source_list, source_id)`
+constraint, and a re-import (the normal, expected case — see
+`Import_IsIdempotentWhenRunTwice` in both test suites) inserts rows with the
+exact same `(source_list, source_id)` pairs the DELETE is supposed to have
+already removed. Racing (or simply reordering) those two in a single
+statement risks a unique-constraint violation or, worse, a successful but
+wrong result, on every single re-import — an unacceptable risk for the exact
+same atomic-replace guarantee `usp_MergeStagedImport` exists to provide. A
+PL/pgSQL function body's statements, by contrast, are documented to execute
+strictly sequentially, so wrapping this in `LANGUAGE plpgsql` instead of a
+single `LANGUAGE sql` statement removes the ambiguity entirely rather than
+relying on a specific PostgreSQL version's planner behavior staying lucky.
+The temporary table (created and dropped within the same function
+invocation, so nothing survives beyond that one call even under connection
+pooling) plays the same role SQL Server's `@IdMap` table variable plays in
+`usp_MergeStagedImport` — a plpgsql array variable populated via a
+`WITH ... INSERT ... SELECT ... INTO` was considered as an alternative to
+avoid a physical temp table, but was judged more code and more cognitive
+overhead (parallel-array bookkeeping, `unnest()` to rejoin) for no actual
+correctness or performance benefit at this project's scale, so the simpler,
+more auditable temp-table version was kept.
+
+## Dual-provider: `PostgresMigrationRunner` needs no `GO`-splitting and no "create the database" step
+
+**Decision:** `PostgresMigrationRunner` sends each migration file's entire
+text as one parameterless `NpgsqlCommand`, with no client-side statement
+splitting of any kind, and does not attempt to create the target database
+the way `MigrationRunner` (SQL Server) does.
+
+**Reasoning:** `sqlcmd`'s `GO` batch separator is a SQL Server *client*
+convention with no PostgreSQL equivalent — PostgreSQL's own server-side
+parser already fully understands a script containing ordinary DDL statements
+mixed with one or more dollar-quoted `CREATE FUNCTION ... AS $$ ... $$`
+bodies (semicolons and all), because Npgsql sends a parameterless,
+multi-statement command via the "simple query" wire protocol, handing the
+*whole* script to that parser as one unit rather than pre-splitting it
+client-side the way the SQL Server runner's regex has to. There is
+therefore nothing for this class to get wrong by naively splitting on
+semicolons — the one risk this project's brief specifically flagged — because
+it never attempts to split at all. Likewise, every PostgreSQL connection
+string this project is ever configured against already names an existing
+database: Testcontainers.PostgreSql's container always starts with one
+pre-created, and Neon (the real deployment target) always provisions a
+default database per project when the developer creates one — unlike a bare
+SQL Server instance, which can genuinely have no databases beyond the system
+ones yet (the scenario `MigrationRunner.EnsureDatabaseExistsAsync` exists
+for). Creating a database in PostgreSQL also requires running outside any
+open transaction, against a different database first (`CREATE DATABASE`
+cannot run inside a transaction block) — real added complexity for a
+scenario that cannot actually arise on either of this project's two
+PostgreSQL targets.
+
+## Dual-provider: `ListImporter`/`PostgresListImporter` share `IListSource` and both list sources, not duplicated
+
+**Decision:** `SanctionScreen.Infrastructure.Postgres` references
+`SanctionScreen.Infrastructure` directly and reuses `IListSource`,
+`ParsedEntity`, `ParsedAlias`, `ParsedAttribute`, `ImportResult`,
+`SyntheticCsvListSource`, `OfacSdnListSource`, and `OfacImportOptions`
+as-is — only `ListImporter` itself (the SQL-Server-specific
+staging/bulk-copy/merge orchestration) and `ListImportService` are
+reimplemented, as `PostgresListImporter`/`PostgresListImportService`.
+
+**Reasoning:** `OfacSdnListSource` and `SyntheticCsvListSource` are pure
+HTTP-download-and-CSV-parse code — they reference `CsvHelper` and
+`SanctionScreen.Domain.Entities` only, with zero SQL-Server-specific coupling
+anywhere in either class (verified by reading both in full before writing
+this provider). Duplicating OFAC's CSV column-layout parsing (ent_num/
+sdn_name/sdn_type/program/remarks positions, the DOB/POB remarks regexes, the
+null-placeholder handling) into a second copy would be a correctness risk for
+no benefit — two copies of free-text-parsing logic drifting apart over time
+is exactly the kind of bug this project's "hand-written SQL done right"
+identity should not tolerate elsewhere in the stack either. Referencing the
+existing project directly (rather than carving a third, shared "Import.Core"
+project out first) was chosen over the alternative because every type that
+needed sharing was already public and already provider-agnostic — introducing
+a new project layer to host code that didn't need to move at all would be
+exactly the kind of "elaborate shared abstraction" the brief said not to
+over-engineer. The genuinely SQL-Server-specific half (`ListImporter`'s
+`SqlBulkCopy`/`usp_MergeStagedImport`/transaction orchestration) was the only
+part that actually needed a parallel PostgreSQL implementation, and got one.
+
+## Dual-provider: no `SqlBulkCopy` — Npgsql binary `COPY` instead, same staging-then-merge shape
+
+**Decision:** `PostgresListImporter` uses
+`NpgsqlConnection.BeginBinaryImportAsync` (PostgreSQL's native binary `COPY`
+protocol) everywhere `ListImporter` uses `SqlBulkCopy` — loading the three
+`staging_*` tables, and loading `name_token` under the same transaction
+`merge_staged_import` ran under — preserving the exact same "stage, merge
+atomically, bulk-insert tokens under the same transaction" shape.
+
+**Reasoning:** binary `COPY` is PostgreSQL's fastest bulk-load path and the
+direct, idiomatic analog of `SqlBulkCopy` — not a makeshift substitute. It
+ties naturally to whatever transaction is already open on the connection
+(the same way `SqlBulkCopy(connection, SqlBulkCopyOptions.Default,
+transaction)` is handed an explicit transaction), so the atomicity guarantee
+the SQL Server importer provides (entities/aliases/attributes/tokens all
+commit or roll back together, never a partially-imported list) carries over
+unchanged.
+
+## Dual-provider: health check is provider-aware via one `IHealthCheck` registration, not a renamed `SqlServerHealthCheck`
+
+**Decision:** `Program.cs` now registers a single `IHealthCheck` singleton
+(resolved lazily from `IConfiguration`, same timing discipline as every other
+provider-switched registration) that returns either the existing
+`SqlServerHealthCheck` (untouched, same class, same behavior as before this
+change) or the new `PostgresHealthCheck`, depending on `Database:Provider`.
+`AddHealthChecks().AddCheck<IHealthCheck>("database")` resolves whichever one
+was registered.
+
+**Reasoning:** this keeps `SqlServerHealthCheck` itself byte-for-byte
+unchanged (satisfying the "SQL Server path must remain behaviorally
+identical" requirement at the class level, not just "produces the same
+result") while still letting the `/health` endpoint's single "database"
+check work against whichever provider is actually configured — the same
+approach already used for every repository in `ServiceRegistration.cs`,
+applied to the one piece of provider-aware wiring that lives in `Program.cs`
+instead.
+
+## Dual-provider: lean Postgres test suite, plus two focused end-to-end tests added to the existing API suite
+
+**Decision:** `tests/SanctionScreen.Infrastructure.Postgres.Tests` covers the
+PostgreSQL data layer directly (import counts, Arabic round-trip, the
+per-key-cap fix, the audit-write path, idempotent re-import) — 11 tests,
+deliberately narrower than `SanctionScreen.Infrastructure.Tests`'s 21.
+Proving the whole stack boots end to end against PostgreSQL did not get a
+parameterized rebuild of `ApiTestFixture`/`ApiTestCollection` (which would
+risk the existing 15 SQL Server API tests as a side effect of a shared,
+reworked fixture) — instead, a fully separate `PostgresApiTestFixture` +
+`PostgresApiTestCollection` (its own collection name, so xUnit never
+interleaves it with the SQL Server suite's shared mutable fixture) were added
+to the same `SanctionScreen.Api.IntegrationTests` project, backing exactly
+two tests in `PostgresProviderEndToEndTests`: `/health` reports healthy, and
+one real screening call (the same "Abdul Rahman Al-Qahtani" ->
+`عبدالرحمن القحطاني` case `ScreeningEndpointTests` already proves against SQL
+Server) proves a real `1.0` score with its full explanation against
+PostgreSQL.
+
+**Reasoning:** the brief was explicit that this should be lean — "doesn't
+need to be as exhaustive as the SQL Server suite" for the data layer, and "a
+focused one-off test ... without heavily duplicating the existing 15
+Api.IntegrationTests" for the end-to-end proof. A brand-new, separate fixture
+achieves the second goal with less risk than parameterizing the existing one:
+the existing 186 SQL Server tests needed to keep passing completely
+unmodified, and the safest way to guarantee that is to not touch
+`ApiTestFixture`/`ApiTestCollection`/any of its 15 dependent tests at all.
+Reusing the same `Program`/`WebApplicationFactory<Program>` machinery (just a
+different `ConfigureAppConfiguration` override, setting
+`Database:Provider=Postgres` and a PostgreSQL connection string instead) is
+what actually proves the dual-provider switch works at the composition-root
+level, not merely that the PostgreSQL repositories work in isolation — which
+is exactly what the brief asked this layer of testing to prove and the data-
+layer suite above cannot.
+
+## Dual-provider: manual real-OFAC-to-PostgreSQL verification
+
+**Decision:** beyond the automated suites above (which deliberately only
+ever import the synthetic list, for the same fast/deterministic/offline
+reasons the SQL Server suite does), a one-off manual verification imported
+the real, live OFAC SDN list into a real, disposable PostgreSQL 16 container
+via `OfacSdnListSource` + `PostgresListImporter`, the same way Phase 3
+originally verified the SQL Server importer against the real feed by hand.
+
+**Reasoning:** the actual Render+Neon deployment will be seeded with the real
+OFAC list, not the synthetic one, so a visitor can search real sanctioned
+names — this was a developer clarification given after the architecture was
+already underway (see this phase's own delivery notes). Proving that import
+path works was therefore necessary, not merely nice to have, and "the
+synthetic import works" is not evidence that the real, much larger, much
+messier live feed also does (its CSV has a different scale and the DOB/POB
+remarks regexes are only ever exercised against sample fixtures in the
+automated suite). The run imported **19,601 entities** (10,137 Company,
+7,558 Person, 1,564 Vessel, 342 Aircraft), **20,227 aliases**, and
+**142,858 `name_token` rows** in **19.1 seconds**, recorded a `Succeeded`
+`list_import_run` row, and a real `get_candidates_by_phonetic_keys` lookup
+against that full real-scale dataset (phonetic key for "mohamed") correctly
+returned candidates capped at the requested per-key limit, including real
+OFAC entries (e.g. "AL ZAWAHIRI, Dr. Ayman"). Zero of the real OFAC primary
+names contain Arabic script — expected and already documented elsewhere in
+this project (see README's Limitations section): OFAC's flat SDN export
+already romanizes every primary name; Arabic script only ever appears in
+this project's own synthetic sample list and in OFAC *aliases*, not primary
+names. This confirms the real Render/Neon deployment seeding step (which the
+developer will trigger themselves once that account exists) is built on a
+verified-working import path, not an assumption. This verification was run
+from a throwaway local harness, not committed to the repository — it exists
+to de-risk the one step this phase's code cannot exercise through CI (CI has
+no reason to download the live OFAC feed on every run, any more than the SQL
+Server suite does).
