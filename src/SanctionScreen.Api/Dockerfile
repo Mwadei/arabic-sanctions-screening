@@ -9,6 +9,7 @@ COPY src/SanctionScreen.Domain/SanctionScreen.Domain.csproj src/SanctionScreen.D
 COPY src/SanctionScreen.Matching/SanctionScreen.Matching.csproj src/SanctionScreen.Matching/
 COPY src/SanctionScreen.Application/SanctionScreen.Application.csproj src/SanctionScreen.Application/
 COPY src/SanctionScreen.Infrastructure/SanctionScreen.Infrastructure.csproj src/SanctionScreen.Infrastructure/
+COPY src/SanctionScreen.Infrastructure.Postgres/SanctionScreen.Infrastructure.Postgres.csproj src/SanctionScreen.Infrastructure.Postgres/
 COPY src/SanctionScreen.Api/SanctionScreen.Api.csproj src/SanctionScreen.Api/
 RUN dotnet restore src/SanctionScreen.Api/SanctionScreen.Api.csproj
 
