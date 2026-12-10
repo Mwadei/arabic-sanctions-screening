@@ -497,6 +497,12 @@ appsettings.*.local.json
 # only the small synthetic sample list under data/sample/ is committed).
 data/ofac/
 
+# Local Claude Code design-skill tooling (e.g. Hallmark) and its working
+# files — developer tooling, not project content.
+.claude/skills/
+.hallmark/
+skills-lock.json
+
 # Local SQL Server container volumes, if ever run on this machine.
 .docker-data/
 

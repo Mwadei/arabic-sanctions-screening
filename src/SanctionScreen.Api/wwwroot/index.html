@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SanctionScreen — Name Screening Demo</title>
+<title>SanctionScreen: Name Screening Demo</title>
+<meta name="description" content="Screen a name in Arabic or Latin script against the OFAC sanctions list and see why it matched." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -32,13 +33,9 @@
 
   <main class="sheet">
     <section class="panel panel-intake">
-      <p class="eyebrow">01 &middot; Intake</p>
       <h1 class="panel-title">Screen a name</h1>
       <p class="panel-lede">
-        Enter a name in Arabic or any Latin transliteration. The engine
-        normalizes, transliterates and fuzzy&#8209;matches it against every
-        entity on the configured sanctions list, then shows its reasoning —
-        not just a score.
+        Matches a name, Arabic or Latin, against the full sanctions list.
       </p>
 
       <div class="samples">
@@ -105,7 +102,6 @@
 
     <section id="resultsCard" class="panel panel-results" hidden>
       <div class="results-header">
-        <p class="eyebrow">02 &middot; Findings</p>
         <h2 class="panel-title panel-title-sm" id="resultsTitle">Results</h2>
         <span id="resultsMeta" class="results-meta"></span>
       </div>
@@ -127,7 +123,8 @@
   </main>
 
   <footer class="page-footer">
-    <span>Demo page &middot; calls <code>POST /api/v1/screening/name</code> on this same origin &middot; not a security boundary</span>
+    <span>Demo page, not a security boundary.</span>
+    <span>Calls <code>POST /api/v1/screening/name</code> on this same origin.</span>
   </footer>
 
   <script src="app.js" defer></script>
