@@ -3,7 +3,7 @@ namespace SanctionScreen.Matching;
 /// <summary>
 /// One line of a match explanation: which input token matched which
 /// candidate token, how similar they were judged to be, and which rule
-/// produced that judgment. Mirrors the shape documented in docs/PLAN.md.
+/// produced that judgment.
 /// </summary>
 /// <param name="Input">The input token's display spelling (the spelling that produced the best score).</param>
 /// <param name="Candidate">The candidate token's display spelling (the spelling that produced the best score).</param>

@@ -5,8 +5,8 @@ using Xunit.Abstractions;
 namespace SanctionScreen.Matching.Tests;
 
 /// <summary>
-/// The mandatory Arabic name-matching test cases from docs/PLAN.md. Every
-/// row in that table has its own test here. All names used are synthetic/
+/// The mandatory Arabic name-matching test cases for this project. Every
+/// case has its own test here. All names used are synthetic/
 /// fictional — chosen only because they are common Arabic given names,
 /// compounds, and tribal surnames, never because they refer to any real
 /// sanctioned individual or any real non-public data.

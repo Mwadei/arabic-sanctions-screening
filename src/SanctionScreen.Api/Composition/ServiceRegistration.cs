@@ -79,9 +79,8 @@ public static class ServiceRegistration
 
         // A single shared HttpClient is enough here: ListImportService only
         // ever uses it to build a short-lived OfacSdnListSource per refresh
-        // call, the same pattern docs/PLAN.md's manual-run instructions use.
-        // The same OfacImportOptions/syntheticCsvPath feed both providers'
-        // import service — only the destination database differs.
+        // call. The same OfacImportOptions/syntheticCsvPath feed both
+        // providers' import service — only the destination database differs.
         services.AddSingleton(new HttpClient());
         services.AddScoped<IListImportService>(sp => IsPostgres(sp)
             ? new PostgresImport.PostgresListImportService(ResolveConnectionString(sp), syntheticCsvPath, ofacOptions, sp.GetRequiredService<HttpClient>())

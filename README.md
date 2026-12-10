@@ -455,6 +455,8 @@ not affiliated with, endorsed by, or representative of any employer, and it
 is **not** a certified, audited, or production-grade sanctions screening
 solution. Do not use it to make real compliance decisions.
 
+AI tools were used to help reach a satisfying result on this small project.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).

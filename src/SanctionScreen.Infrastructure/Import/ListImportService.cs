@@ -3,11 +3,9 @@ using SanctionScreen.Application.Abstractions;
 namespace SanctionScreen.Infrastructure.Import;
 
 /// <summary>
-/// Implements Phase 4's <see cref="IListImportService"/> by wrapping the
-/// Phase 3 <see cref="ListImporter"/> and its two <see cref="IListSource"/>s
-/// — this is the "proper trigger" for a list import <c>docs/PLAN.md</c> said
-/// Phase 4 would add, replacing the "run this code by hand" instructions
-/// there with a real admin API route.
+/// Implements <see cref="IListImportService"/> by wrapping
+/// <see cref="ListImporter"/> and its two <see cref="IListSource"/>s behind
+/// a real admin API route, instead of running the import code by hand.
 /// </summary>
 public sealed class ListImportService : IListImportService
 {

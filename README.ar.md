@@ -54,4 +54,7 @@ Jaro-Winkler مكتوبة يدويًا ومعدّلة لتتعامل مع تذب
 نقطة وصول، وشرح الخوارزمية بالتفصيل — راجع [README.md](README.md) و
 [docs/matching-algorithm.md](docs/matching-algorithm.md).
 
+تم الاستعانة بأدوات الذكاء الاصطناعي للوصول إلى نتيجة مرضية في هذا
+المشروع الصغير.
+
 الرخصة: MIT — راجع [`LICENSE`](LICENSE).

@@ -26,8 +26,7 @@ namespace SanctionScreen.Benchmarks;
 public class ScreeningBenchmarks
 {
     // Matches docker-compose.yml's own committed (local-dev-only, throwaway)
-    // credentials, already public in this repository — see docs/PLAN.md's
-    // own manual-run instructions, which show this exact connection string.
+    // credentials, already public in this repository.
     // Override with SANCTIONSCREEN_BENCHMARK_CONNECTION for any other setup.
     private const string DefaultConnectionString =
         "Server=localhost,1433;Database=SanctionScreen;User Id=sa;Password=DevOnly_Pa55word!;TrustServerCertificate=True;";

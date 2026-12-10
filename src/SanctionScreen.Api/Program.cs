@@ -98,11 +98,10 @@ var app = builder.Build();
 string connectionString = app.Configuration.GetConnectionString("SanctionScreen") ?? string.Empty;
 
 // Apply any migration not yet applied to the configured database on
-// startup — the "proper trigger" docs/PLAN.md's Phase 3 entry deferred to
-// Phase 4, replacing the "run this by hand" instructions there. Only
-// attempted when a connection string is actually configured, so the app can
-// still start (and GET /health correctly report the database as unreachable)
-// in an environment where one simply hasn't been set yet.
+// startup, so there's no separate manual step. Only attempted when a
+// connection string is actually configured, so the app can still start (and
+// GET /health correctly report the database as unreachable) in an
+// environment where one simply hasn't been set yet.
 if (!string.IsNullOrEmpty(connectionString))
 {
     string databaseProvider = app.Configuration["Database:Provider"] ?? "SqlServer";

@@ -95,7 +95,7 @@ dotnet run -c Release
 ```
 
 Requires the `docker compose up -d sql-server` container running and already
-holding the real OFAC-SDN import (see `docs/PLAN.md`) for benchmark (a); set
+holding the real OFAC-SDN import for benchmark (a); set
 `SANCTIONSCREEN_BENCHMARK_CONNECTION` to override the default local
 `docker-compose.yml` connection string if your setup differs. Benchmark (b)
 needs nothing beyond the SDK.
