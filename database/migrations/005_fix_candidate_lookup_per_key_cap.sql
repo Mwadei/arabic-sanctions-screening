@@ -1,10 +1,10 @@
 -- 005_fix_candidate_lookup_per_key_cap.sql
--- Phase 5 fix: usp_GetCandidatesByPhoneticKeys previously applied one GLOBAL
+-- Fix: usp_GetCandidatesByPhoneticKeys previously applied one GLOBAL
 -- TOP(@MaxResults) ORDER BY e.Id cap across every entity that matched ANY of
 -- the requested phonetic keys combined. That let an unusually common
 -- phonetic key crowd every other requested key's matches out of the pool
 -- entirely, even when the starved entity matched a second, much rarer key in
--- its own right. Found during Phase 4's live manual verification (see
+-- its own right. Found during live manual verification (see
 -- docs/DECISIONS.md's "known limitation" entry): once the real ~19,568-row
 -- OFAC SDN list shared the database with the smaller, repeatedly-reimported
 -- synthetic list, a screening call for "Mohamad Alrashidi" generated two

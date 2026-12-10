@@ -10,8 +10,6 @@ namespace SanctionScreen.Matching.Tests;
 /// fictional — chosen only because they are common Arabic given names,
 /// compounds, and tribal surnames, never because they refer to any real
 /// sanctioned individual or any real non-public data.
-///
-/// Phase 2 is not considered done until every test in this file passes.
 /// </summary>
 public class MandatoryArabicCaseTests
 {

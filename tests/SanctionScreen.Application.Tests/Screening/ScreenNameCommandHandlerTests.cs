@@ -7,7 +7,7 @@ namespace SanctionScreen.Application.Tests.Screening;
 
 /// <summary>
 /// Exercises <see cref="ScreenNameCommandHandler"/> — and, through it, the
-/// real <see cref="NameScreeningEngine"/> and the real Phase 2
+/// real <see cref="NameScreeningEngine"/> and the real
 /// <c>SanctionScreen.Matching</c> engine underneath — against fake
 /// repositories (no database; that's what SanctionScreen.Infrastructure.Tests
 /// and the manual end-to-end verification cover).
@@ -42,7 +42,7 @@ public sealed class ScreenNameCommandHandlerTests
         Assert.True(match.Score >= 0.5, $"Expected a score at or above 0.5, got {match.Score}");
         Assert.NotEmpty(match.Explanation);
 
-        // One ScreeningAudit row per screening call, as required by the brief.
+        // Every screening call writes exactly one ScreeningAudit row.
         var audit = Assert.Single(auditRepository.WrittenAudits);
         Assert.Equal(0.5, audit.ThresholdUsed);
         Assert.Equal(1, audit.ResultCount);

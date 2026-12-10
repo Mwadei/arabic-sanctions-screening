@@ -1,7 +1,7 @@
 -- 003_create_types_and_procedures.sql
 -- User-defined table type (for passing a set of phonetic keys into a stored
--- procedure in one round trip) plus the three stored procedures this phase
--- needs:
+-- procedure in one round trip) plus the three stored procedures the
+-- candidate-lookup and import pipeline needs:
 --   * usp_GetCandidatesByPhoneticKeys — candidate lookup for the matching
 --     engine, keyed by phonetic key, with a configurable result cap.
 --   * usp_WriteScreeningAudit         — records one screening call.

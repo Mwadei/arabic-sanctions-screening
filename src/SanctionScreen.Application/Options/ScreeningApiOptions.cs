@@ -6,7 +6,7 @@ namespace SanctionScreen.Application.Options;
 /// handed to the handlers as a plain instance — not <c>IOptions&lt;T&gt;</c>,
 /// so this project stays free of any <c>Microsoft.Extensions.Options</c>
 /// package reference (see docs/DECISIONS.md: Application takes zero NuGet
-/// packages this phase, same principle as <c>SanctionScreen.Matching</c>'s
+/// packages at all, same principle as <c>SanctionScreen.Matching</c>'s
 /// own zero-dependency stance). Distinct from
 /// <see cref="SanctionScreen.Matching.ScoringOptions"/>, which tunes the
 /// matching algorithm itself, not the API surface around it.
@@ -33,6 +33,6 @@ public sealed class ScreeningApiOptions
     /// </summary>
     public int MaxCandidatePoolSize { get; set; } = 200;
 
-    /// <summary>Maximum number of names a single batch screening request may contain — the brief's "capped at a configurable max (default 100)".</summary>
+    /// <summary>Maximum number of names a single batch screening request may contain — capped at a configurable max (default 100).</summary>
     public int MaxBatchSize { get; set; } = 100;
 }

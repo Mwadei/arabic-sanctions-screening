@@ -50,8 +50,8 @@ public sealed class AuthAndValidationTests
         // own validation at all: ScreenNameRequest.Name carries [Required],
         // and RequiredAttribute treats a blank string as missing (it trims
         // before checking length), so [ApiController]'s automatic model-state
-        // validation rejects it first — see docs/DECISIONS.md's Phase 4 entry
-        // on the two validation paths producing slightly different shapes.
+        // validation rejects it first — see docs/DECISIONS.md's entry on the
+        // two validation paths producing slightly different shapes.
         // This test asserts on that actual, observed shape (key "Name",
         // model-binding-cased) rather than the Application-layer one.
         HttpResponseMessage response = await _fixture.Client.PostAsJsonAsync("/api/v1/screening/name", new { name = "" });

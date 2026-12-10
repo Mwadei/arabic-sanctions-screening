@@ -1,6 +1,6 @@
 // SanctionScreen demo page — plain JS, no framework, no build step.
 //
-// API-key handling (see docs/DECISIONS.md "Phase 5: demo page API key"):
+// API-key handling (see docs/DECISIONS.md):
 // this page first tries GET /demo/config, a Development-only, same-origin
 // convenience endpoint that hands back the server's own configured
 // X-Api-Key value so the demo works with zero manual setup. If that

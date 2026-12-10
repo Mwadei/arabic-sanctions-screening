@@ -4,7 +4,7 @@ using SanctionScreen.Matching;
 namespace SanctionScreen.Benchmarks;
 
 /// <summary>
-/// Pure in-memory cost of the Phase 2 matching engine: normalize + transliterate
+/// Pure in-memory cost of the matching engine: normalize + transliterate
 /// + align + score one input name against one candidate name, with no I/O of
 /// any kind (no database, no network) — isolates CPU time from the
 /// screening-call benchmark below, which also includes real database

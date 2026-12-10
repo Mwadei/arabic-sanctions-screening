@@ -131,7 +131,7 @@ public sealed class ImportIntegrationTests : IClassFixture<ImportTestFixture>
         // (whose own primary name is Arabic script, محمد الرشيدي) — this
         // proves the candidate-lookup stored procedure actually finds an
         // entity via the phonetic bucket its NameToken rows were filed
-        // under, the same way the Phase 4 matching pipeline will.
+        // under, the same way the real matching pipeline does.
         NormalizedName normalized = NormalizedNameBuilder.Build("Mohammed");
         Assert.Single(normalized.Tokens);
         string phoneticKey = PhoneticKeyGenerator.GenerateKey(normalized.Tokens[0].Primary);
@@ -164,8 +164,8 @@ public sealed class ImportIntegrationTests : IClassFixture<ImportTestFixture>
     [Fact]
     public async Task GetCandidatesByPhoneticKeys_PerKeyCapGivesARareKeyItsOwnBudgetEvenWhenAPopularKeyIsSwamped()
     {
-        // Reproduces (and proves the fix for) the Phase 4 candidate-pool-
-        // starvation bug recorded in docs/DECISIONS.md: a screening call
+        // Reproduces (and proves the fix for) the candidate-pool-starvation
+        // bug recorded in docs/DECISIONS.md: a screening call
         // generates one phonetic key per name token, and the real incident
         // had the target entity reachable via TWO keys — one ("mohamed")
         // shared by 200+ low-Id OFAC entries, one ("alrashidi") essentially

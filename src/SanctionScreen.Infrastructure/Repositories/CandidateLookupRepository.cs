@@ -11,11 +11,11 @@ namespace SanctionScreen.Infrastructure.Repositories;
 /// phonetic keys (typically produced by running an incoming query name
 /// through <see cref="SanctionScreen.Matching.NormalizedNameBuilder"/> and
 /// <see cref="SanctionScreen.Matching.PhoneticKeyGenerator"/>) and returns the
-/// candidate entities. Also implements Phase 4's
+/// candidate entities. Also implements
 /// <see cref="ICandidateLookupRepository"/> via an explicit interface member
 /// (see <see cref="GetCandidatesForScreeningAsync"/>) rather than changing
 /// <see cref="GetCandidatesAsync"/> itself, so <c>SanctionScreen.Infrastructure.Tests</c>'
-/// existing Phase 3 calls (which expect the original <see cref="CandidateEntity"/>
+/// existing calls (which expect the original <see cref="CandidateEntity"/>
 /// return shape) keep working unmodified.
 /// </summary>
 /// <remarks>

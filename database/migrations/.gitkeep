@@ -1,3 +1,2 @@
-# This folder holds numbered T-SQL migration scripts (e.g. 0001_create_sanctioned_entities.sql),
-# applied in order. Empty for now — Phase 3 is paused pending a SQL Server instance.
-# See docs/PLAN.md and docs/DECISIONS.md.
+# Numbered T-SQL migration scripts (001_create_schema.sql, 002_..., etc.),
+# applied in order by MigrationRunner. See docs/DECISIONS.md.

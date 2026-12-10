@@ -19,7 +19,7 @@ public sealed class ScreeningController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>Screens one name against the sanctions list and returns every ranked match above threshold, with its Phase 2 explanation.</summary>
+    /// <summary>Screens one name against the sanctions list and returns every ranked match above threshold, with its match explanation.</summary>
     [HttpPost("name")]
     [ProducesResponseType(typeof(ScreeningResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

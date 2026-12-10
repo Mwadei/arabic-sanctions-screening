@@ -5,7 +5,7 @@ namespace SanctionScreen.Domain.Entities;
 /// an entity's primary name or one of its aliases, plus the phonetic key used
 /// for fast candidate lookup (see <c>usp_GetCandidatesByPhoneticKeys</c>).
 /// Named "<c>...Record</c>" rather than plain <c>NameToken</c> — which is the
-/// table's actual name, per the brief — purely to avoid colliding in code
+/// table's actual name — purely to avoid colliding in code
 /// with <see cref="SanctionScreen.Matching.NameToken"/>, the in-memory token
 /// type the matching engine already defines; <c>SanctionScreen.Infrastructure</c>
 /// uses both types side by side when building these rows, so a distinct name

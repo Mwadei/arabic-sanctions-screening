@@ -27,8 +27,8 @@ public sealed class ScreeningEndpointTests
         // "Abdul Rahman Al-Qahtani" is one of SYN-003's own alternate Latin
         // transliterations (its primary name is Arabic script, عبدالرحمن
         // القحطاني) — one of the mandatory abd-compound/definite-article
-        // Phase 2 test cases, now proven through the real HTTP pipeline
-        // rather than calling the matching engine directly in-process.
+        // test cases, now proven through the real HTTP pipeline rather than
+        // calling the matching engine directly in-process.
         var request = new { name = "Abdul Rahman Al-Qahtani", threshold = 0.85 };
 
         HttpResponseMessage response = await _fixture.Client.PostAsJsonAsync("/api/v1/screening/name", request);

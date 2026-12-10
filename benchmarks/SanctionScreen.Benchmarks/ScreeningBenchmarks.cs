@@ -33,7 +33,7 @@ public class ScreeningBenchmarks
 
     // A Latin transliteration of SYN-001 (محمد الرشيدي) deliberately chosen to
     // collide with OFAC's own large "mohamed"-pattern phonetic bucket — the
-    // realistic, worst-case candidate-pool shape this phase's migration 005
+    // realistic, worst-case candidate-pool shape migration 005's per-key-cap
     // fix targets, not a name with no real candidates to score at all.
     private const string QueryName = "Mohamad Al Rashidi";
 

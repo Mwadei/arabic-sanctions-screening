@@ -22,9 +22,8 @@ namespace SanctionScreen.Infrastructure.Postgres.Tests;
 /// Deliberately leaner than
 /// <c>SanctionScreen.Infrastructure.Tests.ImportIntegrationTests</c> — this
 /// proves the PostgreSQL data layer is correct and the per-key-cap behavior
-/// is preserved, not every single scenario the SQL Server suite covers (see
-/// the brief this phase was built against: "doesn't need to be as exhaustive
-/// as the SQL Server suite").
+/// is preserved, not every single scenario the SQL Server suite covers; it
+/// doesn't need to be as exhaustive as that suite.
 /// </summary>
 public sealed class PostgresImportIntegrationTests : IClassFixture<PostgresImportTestFixture>
 {

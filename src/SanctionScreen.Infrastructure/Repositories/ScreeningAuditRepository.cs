@@ -5,7 +5,7 @@ using SanctionScreen.Application.Abstractions;
 
 namespace SanctionScreen.Infrastructure.Repositories;
 
-/// <summary>Thin Dapper wrapper around <c>usp_WriteScreeningAudit</c>; also Phase 4's <see cref="IScreeningAuditRepository"/> (the signature already matched exactly, so no adapter is needed).</summary>
+/// <summary>Thin Dapper wrapper around <c>usp_WriteScreeningAudit</c>; also implements <see cref="IScreeningAuditRepository"/> directly (the signature already matched exactly, so no adapter is needed).</summary>
 public sealed class ScreeningAuditRepository : IScreeningAuditRepository
 {
     private readonly string _connectionString;

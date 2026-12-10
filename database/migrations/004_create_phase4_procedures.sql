@@ -1,6 +1,6 @@
 -- 004_create_phase4_procedures.sql
--- Additional lookups needed by Phase 4's application/API layer, on top of the
--- Phase 3 candidate-lookup and audit procedures:
+-- Additional lookups needed by the application/API layer, on top of the
+-- candidate-lookup and audit procedures already created in 003:
 --   * dbo.EntityIdList                  — table type for passing a set of
 --                                          entity ids into a stored procedure
 --                                          in one round trip (mirrors

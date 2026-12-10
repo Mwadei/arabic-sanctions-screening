@@ -3,7 +3,7 @@ namespace SanctionScreen.Application.Abstractions;
 public sealed record ImportSummary(long ImportRunId, string SourceList, int EntityCount, int AliasCount, int TokenCount);
 
 /// <summary>
-/// Re-runs the Phase 3 list importer on demand — the admin-only
+/// Re-runs the list importer on demand — the admin-only
 /// <c>POST /api/v1/lists/refresh</c> route. Implemented in
 /// <c>SanctionScreen.Infrastructure</c>, which owns <c>ListImporter</c> and
 /// the concrete <c>IListSource</c>s (<c>SyntheticCsvListSource</c>,

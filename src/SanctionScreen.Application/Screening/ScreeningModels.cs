@@ -3,7 +3,7 @@ using SanctionScreen.Matching;
 
 namespace SanctionScreen.Application.Screening;
 
-/// <summary>One ranked candidate above the screening threshold, with its full Phase 2 match explanation.</summary>
+/// <summary>One ranked candidate above the screening threshold, with its full match explanation.</summary>
 public sealed record ScreeningMatch(
     long EntityId,
     string SourceList,

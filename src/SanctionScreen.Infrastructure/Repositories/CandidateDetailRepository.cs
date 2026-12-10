@@ -61,8 +61,8 @@ public sealed class CandidateDetailRepository : ICandidateDetailRepository
         // Plain mutable row type, not a tuple/record bound through Dapper's
         // constructor-matching path: that path does not convert a SQL DATE
         // column into a DateOnly? property correctly (see CandidateEntity's
-        // doc comment for the same issue, found and fixed in Phase 3) — the
-        // property-setter path a plain settable class uses does.
+        // doc comment for the same issue) — the property-setter path a
+        // plain settable class uses does.
         var attributeRows = await grid.ReadAsync<AttributeRow>();
         foreach (AttributeRow row in attributeRows)
         {

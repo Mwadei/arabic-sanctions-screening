@@ -101,8 +101,8 @@ CREATE TABLE dbo.NameToken
 );
 GO
 
--- The index the brief calls for: fast lookup of every NameToken row sharing
--- a phonetic key, which is exactly what usp_GetCandidatesByPhoneticKeys scans.
+-- Fast lookup of every NameToken row sharing a phonetic key, which is
+-- exactly what usp_GetCandidatesByPhoneticKeys scans.
 CREATE NONCLUSTERED INDEX IX_NameToken_PhoneticKey ON dbo.NameToken (PhoneticKey) INCLUDE (EntityId);
 GO
 

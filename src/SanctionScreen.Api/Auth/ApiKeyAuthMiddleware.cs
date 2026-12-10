@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace SanctionScreen.Api.Auth;
 
 /// <summary>
-/// Enforces the brief's auth rule with plain middleware rather than a full
+/// Enforces API-key auth with plain middleware rather than a full
 /// ASP.NET Core authentication handler/policy scheme: every
 /// <c>/api/v1/*</c> route needs a valid <c>X-Api-Key</c> header, and
 /// <c>POST /api/v1/lists/refresh</c> additionally needs a valid, separate

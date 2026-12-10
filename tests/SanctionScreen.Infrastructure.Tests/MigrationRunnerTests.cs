@@ -13,8 +13,8 @@ namespace SanctionScreen.Infrastructure.Tests;
 /// uses Testcontainers' own default connection string, which names no
 /// database at all (so it connects to <c>master</c> implicitly and never hits
 /// this path). Found by actually running <c>docker compose up --build</c>
-/// against a brand-new SQL Server container during Phase 7's fresh-clone
-/// verification — see docs/DECISIONS.md.
+/// against a brand-new SQL Server container during a fresh-clone
+/// verification pass — see docs/DECISIONS.md.
 /// </summary>
 public sealed class MigrationRunnerTests : IAsyncLifetime
 {

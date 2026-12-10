@@ -1,11 +1,11 @@
 namespace SanctionScreen.Matching;
 
 /// <summary>
-/// Tunable parameters for <see cref="Scorer"/>. Phase 3 will be able to
-/// replace <see cref="CommonGivenNames"/>/weights with real corpus-derived
-/// word frequencies once the synthetic/OFAC list is imported; for now these
-/// are a reasonable static default, documented here rather than hidden
-/// inside the scoring code.
+/// Tunable parameters for <see cref="Scorer"/>. <see cref="CommonGivenNames"/>/
+/// weights could eventually be replaced with real corpus-derived word
+/// frequencies once a larger imported list exists to compute them from; for
+/// now these are a reasonable static default, documented here rather than
+/// hidden inside the scoring code.
 /// </summary>
 public sealed class ScoringOptions
 {
@@ -49,7 +49,7 @@ public sealed class ScoringOptions
     /// Built-in default list of common Arabic given names (in their
     /// normalized Latin form) that carry less discriminative weight than a
     /// surname. This is a static placeholder for the real corpus-frequency
-    /// weighting planned for Phase 3 once a real name list exists to
+    /// weighting that could replace it once a real name list exists to
     /// compute frequencies from — see docs/DECISIONS.md.
     /// </summary>
     public static readonly IReadOnlyCollection<string> CommonGivenNames = new HashSet<string>(StringComparer.Ordinal)

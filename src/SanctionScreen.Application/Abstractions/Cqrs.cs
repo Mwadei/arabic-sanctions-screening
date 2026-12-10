@@ -24,9 +24,9 @@ public interface IQueryHandler<in TQuery, TResult> where TQuery : IQuery<TResult
 
 /// <summary>
 /// Small hand-rolled dispatcher: resolves the single registered handler for a
-/// command/query's concrete type and invokes it. Deliberately not MediatR
-/// (ruled out in Phase 1's plan) — this is the entire mediator pattern this
-/// project needs, and it needs no NuGet package at all.
+/// command/query's concrete type and invokes it. Deliberately not MediatR —
+/// this is the entire mediator pattern this project needs, and it needs no
+/// NuGet package at all.
 /// </summary>
 public interface IDispatcher
 {

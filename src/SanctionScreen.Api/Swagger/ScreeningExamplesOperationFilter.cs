@@ -10,8 +10,8 @@ namespace SanctionScreen.Api.Swagger;
 /// built from real entities in <c>data/sample/synthetic-list.csv</c> (SYN-001
 /// and SYN-003) so "Try it out" in Swagger UI demonstrates an actual
 /// Arabic-transliteration match rather than a placeholder "string" value —
-/// the brief's explicit ask for "working example requests/responses that
-/// actually work against the synthetic list."
+/// working examples that actually run against the synthetic list, not just
+/// schema shapes.
 /// </summary>
 public sealed class ScreeningExamplesOperationFilter : IOperationFilter
 {

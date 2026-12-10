@@ -7,7 +7,7 @@ namespace SanctionScreen.Application.Abstractions;
 /// uses, so <c>SanctionScreen.Api</c> can translate it straight into a 400
 /// response without Application needing to know anything about HTTP or
 /// ASP.NET Core — keeps validation logic in Application (testable with plain
-/// xUnit, no web host) while controllers stay thin, per this phase's brief.
+/// xUnit, no web host) while controllers stay thin.
 /// </summary>
 public sealed class ScreeningValidationException : Exception
 {
