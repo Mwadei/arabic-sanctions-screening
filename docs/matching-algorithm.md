@@ -99,7 +99,7 @@ most for Arabic names specifically:
   recognized glue infix (`ul`, `el`, `al`, `u`, `i`) stripped out regardless
   of whether it was its own word, attached to "abd", or attached to the
   root. This single rule is the biggest source of spelling variation in Gulf
-  and Levantine Arabic names, called out explicitly by this project's brief.
+  and Levantine Arabic names.
 - **Definite-article handling** — `Al-Qahtani`, `Alqahtani`, and
   `El Qahtani` all canonicalize to `"alqahtani"`.
 - **Connector words** — `bin`, `ibn`, `bint`, `abu`, `ben` are recognized and

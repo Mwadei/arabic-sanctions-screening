@@ -440,8 +440,8 @@ nearly all of the 31.77 ms. See the roadmap below.
 - **The candidate pool's per-phonetic-key cap is a mitigation, not a cure.**
   A single phonetic key with more genuine matches than its configured cap
   allows still drops the excess, ordered by entity id. This closed the
-  specific starvation bug found in Phase 4/5 testing, not every theoretical
-  case of it.
+  specific starvation bug found during manual testing (see migration 005),
+  not every theoretical case of it.
 - **The static-weight scoring model is a placeholder for real corpus
   frequency.** Common-given-name weighting is currently a small, hand-picked
   hard-coded list rather than word frequencies computed from the imported

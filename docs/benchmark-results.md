@@ -28,14 +28,13 @@ numbers as "what this exact laptop measured today," not as a production SLA.
 
 | # | Benchmark | What it exercises | Database involved? |
 |---|---|---|---|
-| (a) | `ScreeningBenchmarks.ScreenOneNameAgainstTheFullCandidatePool` | A full, realistic screening call through `NameScreeningEngine` — phonetic-key candidate lookup, alias/attribute batch fetch, scoring every candidate (primary name + every alias) with the Phase 2 matching engine, ranking, and an audit-row write — against the long-lived `docker compose` SQL Server instance already holding the real ~19,568-entity OFAC-SDN import alongside the 50-row synthetic list. | Yes — three stored-procedure round trips per call (`usp_GetCandidatesByPhoneticKeys`, `usp_GetCandidateDetails`, `usp_WriteScreeningAudit`), each opening its own `SqlConnection` (see "Why the DB number isn't just candidate count × engine cost" below). |
+| (a) | `ScreeningBenchmarks.ScreenOneNameAgainstTheFullCandidatePool` | A full, realistic screening call through `NameScreeningEngine` — phonetic-key candidate lookup, alias/attribute batch fetch, scoring every candidate (primary name + every alias) with the matching engine, ranking, and an audit-row write — against the long-lived `docker compose` SQL Server instance already holding the real ~19,568-entity OFAC-SDN import alongside the 50-row synthetic list. | Yes — three stored-procedure round trips per call (`usp_GetCandidatesByPhoneticKeys`, `usp_GetCandidateDetails`, `usp_WriteScreeningAudit`), each opening its own `SqlConnection` (see "Why the DB number isn't just candidate count × engine cost" below). |
 | (b) | `MatchingEngineBenchmarks.MatchOneNameAgainstOneCandidate` | The pure in-memory cost of one `NameMatchEngine.Match` call: Arabic/Latin normalization, transliteration, token alignment, Jaro-Winkler scoring, and explanation — for one input name against one candidate name. No database, no network, no I/O of any kind. | No. |
 
 Query name for both: `"Mohamad Al Rashidi"`, chosen because it deliberately
 collides with OFAC's own large "mohamed"-pattern phonetic bucket — the
-realistic, worst-case candidate-pool shape this phase's migration 005
-per-phonetic-key cap fix targets, not a name with a trivially small candidate
-pool.
+realistic, worst-case candidate-pool shape migration 005's per-phonetic-key
+cap fix targets, not a name with a trivially small candidate pool.
 
 ## Results
 
@@ -70,10 +69,9 @@ time. Working through where that time actually goes:
   `SanctionScreen.Infrastructure.Repositories`) — three connection-open/login
   round trips plus three stored-procedure executions, even though SQL Server
   is on `localhost` here (a real network deployment would make this gap
-  larger, not smaller). This is an existing architectural characteristic
-  from Phase 3/4, not something this phase's brief asked to change — noted
-  here because the benchmark is exactly what surfaces it honestly, not
-  because it's being treated as a bug.
+  larger, not smaller). This is an existing architectural characteristic,
+  not something addressed here — noted because the benchmark is exactly
+  what surfaces it honestly, not because it's being treated as a bug.
 - The wide spread between the benchmark's Min (28.1 ms) and Max (39.8 ms) —
   and BenchmarkDotNet's own "MultimodalDistribution" warning on this
   benchmark — is consistent with per-call variance in SQL Server's own query
